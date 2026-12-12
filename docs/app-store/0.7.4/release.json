@@ -1,6 +1,6 @@
 {
   "version": "0.7.4",
-  "releaseType": "AFTER_APPROVAL",
+  "releaseType": "MANUAL",
   "copyright": "2026 Lai Wen Kang",
   "localizations": {
     "en-US": {

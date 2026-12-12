@@ -9,7 +9,7 @@ from unittest.mock import Mock, patch
 from urllib.error import HTTPError
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from appstore_release import prepare, validate_config, resource, ReleaseClient, AppStoreAPIError, optional_resource, withdraw
+from appstore_release import prepare, submit, validate_config, resource, ReleaseClient, AppStoreAPIError, optional_resource, withdraw
 from appstore_screenshots import screenshot_manifest, upload_parts, sync_screenshots
 from appstore_support import prepare_support, verify_price
 from appstore_previews import movie
@@ -81,6 +81,28 @@ class AppStoreReleaseTests(unittest.TestCase):
                     verify_price(client, "product", "SGP", "1.00")
             self.assertTrue(client.all.call_args.args[0].startswith("/v2/inAppPurchases/product/pricePoints?"))
             self.assertEqual(client.request.call_count, 2)
+
+    def test_release_type_is_limited_to_reviewed_values_and_manual_is_pinned_for_0_7_4(self):
+        self.assertEqual(self.config["releaseType"], "MANUAL")
+        for value in ["AFTER_APPROVAL", "MANUAL"]:
+            config = copy.deepcopy(self.config)
+            config["releaseType"] = value
+            self.assertEqual(set(validate_config(config, ROOT)), {"en-US", "zh-Hans"})
+        for value in ["SCHEDULED", "", None]:
+            config = copy.deepcopy(self.config)
+            config["releaseType"] = value
+            with self.assertRaises(ValueError):
+                validate_config(config, ROOT)
+
+    def test_submit_refuses_a_version_whose_release_type_differs_from_the_reviewed_config(self):
+        for remote in ["AFTER_APPROVAL", "SCHEDULED"]:
+            client = Mock()
+            client.all.return_value = [{"id": "v1", "attributes": {
+                "versionString": self.config["version"], "appStoreState": "PREPARE_FOR_SUBMISSION", "releaseType": remote}}]
+            client.request.return_value = {"data": {"id": "build"}}
+            with self.assertRaisesRegex(ValueError, "build or release setting changed"):
+                submit(client, {"id": "app"}, {"id": "build", "attributes": {}}, self.config, ROOT)
+            self.assertEqual([c.args[0] for c in client.request.call_args_list], ["GET"])
 
     def test_reviewed_bilingual_manifest_matches_real_pngs(self):
         manifest = validate_config(self.config, ROOT)

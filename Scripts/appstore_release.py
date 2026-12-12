@@ -26,6 +26,9 @@ from appstore_media_inspection import inspect_media
 
 EDITABLE = {"PREPARE_FOR_SUBMISSION", "DEVELOPER_REJECTED", "REJECTED"}
 LOCALES = {"en-US", "zh-Hans"}
+# AFTER_APPROVAL releases automatically once Apple approves; MANUAL waits for the
+# account holder to press Release in App Store Connect. SCHEDULED is not reviewed.
+RELEASE_TYPES = {"AFTER_APPROVAL", "MANUAL"}
 
 
 def optional_resource(client, path):
@@ -138,8 +141,8 @@ def inspect(client, app, requested_version=None):
 def validate_config(config, root):
     if not re.fullmatch(r"\d+\.\d+\.\d+", config.get("version", "")):
         raise ValueError("Explicit three-part version required")
-    if config.get("releaseType") != "AFTER_APPROVAL" or set(config.get("localizations", {})) != LOCALES:
-        raise ValueError("Reviewed automatic public release and bilingual metadata required")
+    if config.get("releaseType") not in RELEASE_TYPES or set(config.get("localizations", {})) != LOCALES:
+        raise ValueError("Reviewed AFTER_APPROVAL or MANUAL public release and bilingual metadata required")
     for locale, attrs in config["localizations"].items():
         for field, maximum in [("whatsNew", 4000), ("description", 4000), ("keywords", 100), ("promotionalText", 170)]:
             if not isinstance(attrs.get(field), str) or not 0 < len(attrs[field]) <= maximum:
@@ -247,7 +250,7 @@ def submit(client, app, build, config, root):
     if state(version) not in EDITABLE | {"READY_FOR_REVIEW"}:
         return {"version": config["version"], "state": state(version), "submitted_now": False}
     linked = client.request("GET", f"/v1/appStoreVersions/{version_id}/build")["data"]
-    if linked["id"] != build["id"] or version["attributes"].get("releaseType") != "AFTER_APPROVAL":
+    if linked["id"] != build["id"] or version["attributes"].get("releaseType") != config["releaseType"]:
         raise ValueError("Reviewed build or release setting changed")
     localizations = client.all(f"/v1/appStoreVersions/{version_id}/appStoreVersionLocalizations?limit=200")
     for locale, attrs in config["localizations"].items():
@@ -292,7 +295,7 @@ def submit(client, app, build, config, root):
     current_state = result["attributes"]["state"]
     return {"submission_id": sid, "state": current_state, "version": config["version"],
             "submitted_now": current_state in {"WAITING_FOR_REVIEW", "IN_REVIEW", "COMPLETING", "COMPLETE"},
-            "release_type": "AFTER_APPROVAL"}
+            "release_type": config["releaseType"]}
 
 
 def main():
