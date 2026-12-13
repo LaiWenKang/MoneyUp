@@ -466,6 +466,8 @@ struct QuickLogEntryView: View {
     @State var isConfirmingDraftSwitch = false
     @State var pendingLaunchRequest: QuickLogRouteRequest?
     @State var isShowingOptionalDetails = false
+    /// Log's "More details" row, folded until the person opens it.
+    @State var isShowingEntryDetails = false
     @State var isAddingCategory = false
     @State var isManagingCategories = false
     @State var receiptScanTask: Task<Void, Never>?

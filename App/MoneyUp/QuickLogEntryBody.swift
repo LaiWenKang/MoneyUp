@@ -71,26 +71,9 @@ extension QuickLogEntryView {
                 }
 
                 Section {
-                    QuickLogValuePicker(
-                        title: kind == .transfer ? "transaction.from_account" : "transaction.account",
-                        selection: trackedBinding(
-                            $accountID,
-                            \.accountID,
-                            onUserEdit: {
-                                accountWasEdited = true
-                                autoAppliedAccountSuggestionID = nil
-                                invalidateCaptureSuggestions(preservingAccount: true)
-                            }
-                        ),
-                        value: accountChoiceLabel(for: accountID, in: sourceAccounts)
-                    ) {
-                        Text("quick_log.choose_account").tag(UUID?.none)
-                        ForEach(sourceAccounts) { account in
-                            Text(accountCurrencyLabel(account)).tag(Optional(account.id))
-                        }
-                    }
-
                     if kind == .transfer {
+                        sourceAccountPicker(title: "transaction.from_account")
+
                         QuickLogValuePicker(
                             title: "transaction.to_account",
                             selection: trackedBinding(
@@ -146,58 +129,86 @@ extension QuickLogEntryView {
                             }
                         }
                     } else {
-                        Toggle(
-                            "quick_log.split_transaction",
-                            isOn: Binding(
-                                get: { !splitLines.isEmpty },
-                                set: { enabled in
-                                    cancelSmartParsing()
-                                    smartState.edited(.splits)
-                                    cancelOnDeviceAssistance()
-                                    if enabled {
-                                        refreshUntouchedOccurrenceDate()
-                                    }
-                                    if enabled {
-                                        let initialCategory = categoryID ?? categories.first?.id
-                                        splitLines = [
-                                            QuickLogSplitDraftLine(categoryID: initialCategory),
-                                            QuickLogSplitDraftLine(categoryID: initialCategory)
-                                        ]
-                                    } else {
-                                        clearSplitFocus()
-                                        splitLines = []
-                                    }
-                                    persistUserDraftChange { snapshot in
-                                        snapshot.splitLines = splitLines
-                                    }
-                                }
-                            )
-                        )
+                        // Hick's law: the route bar above already offers the account and
+                        // the likeliest categories as chips, so the full pickers, the split
+                        // switch, category management and allowances fold into one row.
+                        // It stays open while it holds a choice still to make or one that
+                        // changes where the money goes (QuickLogEntryDetailsPolicy).
+                        DisclosureGroup(
+                            "quick_log.more_details",
+                            isExpanded: entryDetailsExpansion
+                        ) {
+                            sourceAccountPicker(title: "transaction.account")
 
-                        if splitLines.isEmpty {
-                            QuickLogValuePicker(
-                                title: "transaction.category",
-                                selection: trackedBinding(
-                                    $categoryID,
-                                    \.categoryID,
-                                    onUserEdit: {
-                                        categoryWasEdited = true
-                                        autoAppliedCategorySuggestionID = nil
+                            Toggle(
+                                "quick_log.split_transaction",
+                                isOn: Binding(
+                                    get: { !splitLines.isEmpty },
+                                    set: { enabled in
+                                        cancelSmartParsing()
+                                        smartState.edited(.splits)
+                                        cancelOnDeviceAssistance()
+                                        if enabled {
+                                            refreshUntouchedOccurrenceDate()
+                                        }
+                                        if enabled {
+                                            let initialCategory = categoryID ?? categories.first?.id
+                                            splitLines = [
+                                                QuickLogSplitDraftLine(categoryID: initialCategory),
+                                                QuickLogSplitDraftLine(categoryID: initialCategory)
+                                            ]
+                                        } else {
+                                            clearSplitFocus()
+                                            splitLines = []
+                                        }
+                                        persistUserDraftChange { snapshot in
+                                            snapshot.splitLines = splitLines
+                                        }
                                     }
-                                ),
-                                value: categoryChoiceLabel(for: categoryID)
-                            ) {
-                                Text("quick_log.choose_category").tag(UUID?.none)
-                                ForEach(categories) { category in
-                                    Text(model.categoryPathName(for: category.id))
-                                        .tag(Optional(category.id))
+                                )
+                            )
+
+                            if splitLines.isEmpty {
+                                QuickLogValuePicker(
+                                    title: "transaction.category",
+                                    selection: trackedBinding(
+                                        $categoryID,
+                                        \.categoryID,
+                                        onUserEdit: {
+                                            categoryWasEdited = true
+                                            autoAppliedCategorySuggestionID = nil
+                                        }
+                                    ),
+                                    value: categoryChoiceLabel(for: categoryID)
+                                ) {
+                                    Text("quick_log.choose_category").tag(UUID?.none)
+                                    ForEach(categories) { category in
+                                        Text(model.categoryPathName(for: category.id))
+                                            .tag(Optional(category.id))
+                                    }
                                 }
                             }
-                        } else {
+
+                            categoryAndAllowanceControls
+                        }
+                        .accessibilityIdentifier("quick-log-more-details")
+                        .onChange(of: QuickLogEntryDetailsPolicy.mustStayOpen(entryDetailsFacts)) { wasHeld, isHeld in
+                            // Never fold the row away under the person's finger once
+                            // what held it open is resolved; they fold it themselves.
+                            isShowingEntryDetails = QuickLogEntryDetailsPolicy.personChoice(
+                                isShowingEntryDetails,
+                                afterHoldChangedFrom: wasHeld,
+                                to: isHeld
+                            )
+                        }
+
+                        if !splitLines.isEmpty {
                             splitEditor
                         }
 
-                        categoryAndAllowanceControls
+                        // Loads a prepaid allowance's balance; it must run even while
+                        // "More details" is folded, so it never sits inside it.
+                        prepaidFundingLifecycleAnchor
                     }
                 } footer: {
                     MoneyUpEntryRoutePreview(
