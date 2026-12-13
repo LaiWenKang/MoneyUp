@@ -138,6 +138,27 @@ def inspect(client, app, requested_version=None):
             "territories": len(territories), "unavailable_territories": unavailable, "content_status_counts": counts, "media": media}
 
 
+def resolve_media_root(config, root):
+    """Locate the reviewed store media for a release.
+
+    A release whose screenshots, previews and support review image are
+    unchanged may set "mediaVersion" to an earlier release directory under
+    docs/app-store/ instead of duplicating large binaries. Absent or null
+    keeps media beside the config. Only a plain three-part version naming an
+    existing sibling directory is accepted, so the value cannot escape
+    docs/app-store/. SHA-256 pins in the config still bind the reused bytes.
+    """
+    media_version = config.get("mediaVersion")
+    if media_version is None:
+        return root
+    if not isinstance(media_version, str) or not re.fullmatch(r"\d+\.\d+\.\d+", media_version):
+        raise ValueError("mediaVersion must be a three-part version such as 0.7.4")
+    candidate = (root.parent / media_version).resolve()
+    if candidate.parent != root.parent.resolve() or not candidate.is_dir():
+        raise ValueError("mediaVersion must name an existing sibling release directory")
+    return candidate
+
+
 def validate_config(config, root):
     if not re.fullmatch(r"\d+\.\d+\.\d+", config.get("version", "")):
         raise ValueError("Explicit three-part version required")
@@ -147,7 +168,7 @@ def validate_config(config, root):
         for field, maximum in [("whatsNew", 4000), ("description", 4000), ("keywords", 100), ("promotionalText", 170)]:
             if not isinstance(attrs.get(field), str) or not 0 < len(attrs[field]) <= maximum:
                 raise ValueError(f"Invalid {locale} {field}")
-    return screenshot_manifest(config, root)
+    return screenshot_manifest(config, resolve_media_root(config, root))
 
 
 def prepare(client, app, build, config, root):
@@ -159,7 +180,8 @@ def prepare(client, app, build, config, root):
     if availability(client, app["id"]) != {"france_available": False, "future_countries_enabled": False}:
         raise ValueError("Existing approved territory boundaries changed")
     manifests = validate_config(config, root)
-    movies = {locale: movie(config, root, locale) for locale in LOCALES}
+    media_root = resolve_media_root(config, root)
+    movies = {locale: movie(config, media_root, locale) for locale in LOCALES}
     versions = app_versions(client, app["id"])
     matches = [v for v in versions if v["attributes"]["versionString"] == version_string]
     if matches:
@@ -258,7 +280,7 @@ def submit(client, app, build, config, root):
         if any(row["attributes"].get(k) != v for k, v in attrs.items()):
             raise ValueError("Reviewed metadata changed")
         sync_screenshots(client, row["id"], manifests[locale], verify_only=True)
-        sync_preview(client, row["id"], movie(config, root, locale), verify_only=True)
+        sync_preview(client, row["id"], movie(config, resolve_media_root(config, root), locale), verify_only=True)
     if availability(client, app["id"]) != {"france_available": False, "future_countries_enabled": False}:
         raise ValueError("Approved territory boundaries changed")
     expected_items = {("appStoreVersion", "appStoreVersions", version_id)}
@@ -325,7 +347,7 @@ def main():
         if args.operation == "inspect":
             result = inspect(client, app, config["version"])
         elif args.operation == "prepare-support":
-            result = prepare_support(client, app, config, root)
+            result = prepare_support(client, app, config, resolve_media_root(config, root))
         elif args.operation == "withdraw":
             result = withdraw(client, app, config)
         else:
