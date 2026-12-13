@@ -9,13 +9,13 @@ from unittest.mock import Mock, patch
 from urllib.error import HTTPError
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from appstore_release import prepare, submit, validate_config, resource, ReleaseClient, AppStoreAPIError, optional_resource, withdraw
+from appstore_release import prepare, submit, validate_config, resolve_media_root, resource, ReleaseClient, AppStoreAPIError, optional_resource, withdraw
 from appstore_screenshots import screenshot_manifest, upload_parts, sync_screenshots
 from appstore_support import prepare_support, verify_price
 from appstore_previews import movie
 from appstore_media_inspection import inspect_media
 
-ROOT = Path(__file__).resolve().parents[2] / "docs/app-store/0.7.4"
+ROOT = Path(__file__).resolve().parents[2] / "docs/app-store/0.7.5"
 
 
 class AppStoreReleaseTests(unittest.TestCase):
@@ -82,7 +82,7 @@ class AppStoreReleaseTests(unittest.TestCase):
             self.assertTrue(client.all.call_args.args[0].startswith("/v2/inAppPurchases/product/pricePoints?"))
             self.assertEqual(client.request.call_count, 2)
 
-    def test_release_type_is_limited_to_reviewed_values_and_manual_is_pinned_for_0_7_4(self):
+    def test_release_type_is_limited_to_reviewed_values_and_manual_is_pinned_for_0_7_5(self):
         self.assertEqual(self.config["releaseType"], "MANUAL")
         for value in ["AFTER_APPROVAL", "MANUAL"]:
             config = copy.deepcopy(self.config)
@@ -114,20 +114,21 @@ class AppStoreReleaseTests(unittest.TestCase):
             config = copy.deepcopy(self.config)
             config["screenshots"]["en-US"][0][field] = value
             with self.assertRaises(ValueError):
-                screenshot_manifest(config, ROOT)
+                screenshot_manifest(config, resolve_media_root(self.config, ROOT))
 
     def test_preview_movies_match_reviewed_digests_and_reject_escape(self):
         for locale in ["en-US", "zh-Hans"]:
-            self.assertIsNotNone(movie(self.config, ROOT, locale))
+            self.assertIsNotNone(movie(self.config, resolve_media_root(self.config, ROOT), locale))
+        media_root = resolve_media_root(self.config, ROOT)
         for key, value in [("sha256", "0" * 64), ("file", "../private.mp4")]:
             config = copy.deepcopy(self.config)
             config["previews"]["en-US"][key] = value
             with self.assertRaises(ValueError):
-                movie(config, ROOT, "en-US")
+                movie(config, media_root, "en-US")
         config = copy.deepcopy(self.config)
         del config["previews"]["en-US"]["audio"]
         with self.assertRaises(ValueError):
-            movie(config, ROOT, "en-US")
+            movie(config, media_root, "en-US")
 
     def test_rejects_missing_locale_and_overlong_store_copy(self):
         config = copy.deepcopy(self.config)
@@ -208,6 +209,42 @@ class AppStoreReleaseTests(unittest.TestCase):
                                             "sourceFileChecksum": hashlib.md5(b"abc", usedforsecurity=False).hexdigest()}}]]
         self.assertTrue(sync_screenshots(client, "locale", [(Path("a.png"), b"abc")], verify_only=True)["processed"])
         client.request.assert_not_called()
+
+    def test_0_7_5_reuses_reviewed_0_7_4_media_without_local_binaries(self):
+        self.assertEqual(self.config["mediaVersion"], "0.7.4")
+        self.assertEqual(sorted(p.name for p in ROOT.iterdir()), ["release.json"])
+        media_root = resolve_media_root(self.config, ROOT)
+        self.assertEqual(media_root, ROOT.parent / "0.7.4")
+        manifest = validate_config(self.config, ROOT)
+        self.assertEqual(set(manifest), {"en-US", "zh-Hans"})
+        for locale in ["en-US", "zh-Hans"]:
+            self.assertEqual(len(manifest[locale]), 8)
+            self.assertTrue(all(path.is_relative_to(media_root) for path, _ in manifest[locale]))
+            path, _ = movie(self.config, media_root, locale)
+            self.assertTrue(path.is_relative_to(media_root))
+        # prepare_support validates the support review image before any network call.
+        client = Mock()
+        client.all.side_effect = ValueError("reached network after support screenshot validation")
+        with self.assertRaisesRegex(ValueError, "reached network"):
+            prepare_support(client, {"id": "app"}, self.config, media_root)
+        with self.assertRaises(FileNotFoundError):
+            prepare_support(Mock(), {"id": "app"}, self.config, ROOT)
+
+    def test_media_root_defaults_to_the_config_directory(self):
+        config = dict(self.config, mediaVersion=None)
+        self.assertEqual(resolve_media_root(config, ROOT), ROOT)
+        config = copy.deepcopy(self.config)
+        del config["mediaVersion"]
+        self.assertEqual(resolve_media_root(config, ROOT), ROOT)
+        self.assertEqual(resolve_media_root({}, ROOT.parent / "0.7.4"), ROOT.parent / "0.7.4")
+
+    def test_media_version_rejects_traversal_malformed_and_missing_directories(self):
+        for value in ["../0.7.4", "/tmp", "0.7", "9.9.9", "0.7.4/", "..", "", 74, ["0.7.4"]]:
+            config = dict(self.config, mediaVersion=value)
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                resolve_media_root(config, ROOT)
+            with self.subTest(value=value, call="validate_config"), self.assertRaises(ValueError):
+                validate_config(config, ROOT)
 
 
 if __name__ == "__main__":
