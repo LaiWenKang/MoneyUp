@@ -293,7 +293,8 @@ extension QuickLogEntryView {
                 Menu { merchantLearningControl } label: {
                     Image(systemName: "ellipsis")
                         .foregroundStyle(.moneyUpSecondary)
-                        .frame(minWidth: 32, minHeight: 44)
+                        .frame(minWidth: 44, minHeight: 44)
+                        .contentShape(Rectangle())
                 }
                 .accessibilityLabel("quick_log.suggestion_options")
             }

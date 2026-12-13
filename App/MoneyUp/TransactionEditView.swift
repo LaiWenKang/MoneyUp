@@ -550,10 +550,7 @@ extension TransactionEditView {
     /// misread ("25.000" in IDR is twenty-five thousand) unless it is one of
     /// this entry's untouched legacy amounts, which the model preserves.
     func editedAmount(_ text: String, currency: CurrencyCode?) -> Decimal? {
-        if let value = moneyAmount(from: text, currency: currency) { return value }
-        return decimalAmount(from: text).flatMap { value in
-            preservedAmounts.contains(value) ? value : nil
-        }
+        TransactionEditAmountPolicy.amount(from: text, currency: currency, preservedAmounts: preservedAmounts)
     }
 
     /// This entry's stored amounts, which save unchanged even if written
@@ -573,6 +570,22 @@ extension TransactionEditView {
 
     var hasUnsavedChanges: Bool {
         initialDraftSignature.map { $0 != draftSignature } ?? false
+    }
+}
+
+/// The amount the editor saves for the text in an amount field. Pure, so the
+/// load -> show -> save round trip is testable without a view.
+enum TransactionEditAmountPolicy {
+    static func amount(
+        from text: String,
+        currency: CurrencyCode?,
+        preservedAmounts: [Decimal],
+        locale: Locale = .current
+    ) -> Decimal? {
+        if let value = moneyAmount(from: text, currency: currency, locale: locale) { return value }
+        return decimalAmount(from: text, locale: locale).flatMap { value in
+            preservedAmounts.contains(value) ? value : nil
+        }
     }
 }
 

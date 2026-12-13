@@ -303,16 +303,23 @@ extension TransactionEditView {
                 focusedField == nil ? 72 : 200,
                 for: .scrollContent
             )
+            // Save sits in the bottom thumb zone, as in Log, instead of the
+            // top-right corner; Cancel stays in the navigation bar.
+            .safeAreaInset(edge: .bottom) {
+                if isEditable {
+                    LogSaveBar(
+                        canSave: canSave && !isSaving && !isPreparingEvidence,
+                        showsKeyboardDismiss: focusedField != nil,
+                        save: { Task { await save() } },
+                        dismissKeyboard: { focusedField = nil },
+                        saveIdentifier: "transaction-edit-save"
+                    )
+                }
+            }
             .navigationTitle("history.edit")
             .moneyUpNavigationSurface()
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                if isEditable {
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button("action.save") { Task { await save() } }
-                            .disabled(!canSave || isSaving || isPreparingEvidence)
-                    }
-                }
                 ToolbarItem(placement: .secondaryAction) {
                     MoneyUpAmountPrivacyButton()
                 }
