@@ -120,7 +120,7 @@ jobs:
   preflight:
     name: Secretless release preflight
     runs-on: macos-26
-    timeout-minutes: 45
+    timeout-minutes: 75
     outputs:
       toolchain_fingerprint: ${{ steps.release_toolchain.outputs.fingerprint }}
       runner_image_fingerprint: ${{ steps.release_toolchain.outputs.runner_image }}
