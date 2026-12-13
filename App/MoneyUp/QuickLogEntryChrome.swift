@@ -196,14 +196,19 @@ enum QuickLogSaveBlocker: Equatable {
 }
 
 /// Save pinned above the keyboard, with a keyboard-dismiss control beside it
-/// while a field is focused. The system keyboard toolbar does not render in
-/// every configuration, so neither action may depend on it.
+/// while a field is focused. Shared by Log and the transaction editor so the
+/// primary action sits in the same thumb zone on both. The system keyboard
+/// toolbar does not render in every configuration, so neither action may
+/// depend on it.
 struct LogSaveBar: View {
     let canSave: Bool
     var blocker: QuickLogSaveBlocker?
     let showsKeyboardDismiss: Bool
     let save: () -> Void
     let dismissKeyboard: () -> Void
+    /// Log keeps "log-save"; the transaction editor names its own bar so a
+    /// UI test never matches the Save of a screen underneath.
+    var saveIdentifier = "log-save"
 
     /// Spoken with the dimmed button; empty while Save is available.
     private var blockedValue: Text {
@@ -222,7 +227,7 @@ struct LogSaveBar: View {
             .tint(.moneyUpAction)
             .disabled(!canSave)
             .accessibilityValue(blockedValue)
-            .accessibilityIdentifier("log-save")
+            .accessibilityIdentifier(saveIdentifier)
             if showsKeyboardDismiss {
                 Button(action: dismissKeyboard) {
                     Image(systemName: "keyboard.chevron.compact.down")

@@ -253,16 +253,35 @@ enum MoneyInputIssue: Equatable {
     }
 }
 
+/// The amount as a field shows it for editing: every significant digit,
+/// ASCII digits, no grouping, the locale's decimal separator, and no trailing
+/// fraction zeros. `writtenAmount` reads it back to exactly `value`.
+///
+/// Never routed through `NumberFormatter`: it formats through `Double` and
+/// kept about 15 significant digits, so an untouched "99999999999999.99"
+/// came back as "100000000000000" and an edit with only a new note saved a
+/// different amount. Native-digit locales (ar_SA, fa_IR) also came back in
+/// digits the amount fields never read.
 func editableAmount(_ value: Decimal, locale: Locale = .current) -> String {
-    let formatter = NumberFormatter()
-    formatter.numberStyle = .decimal
-    formatter.locale = locale
-    formatter.usesGroupingSeparator = false
-    formatter.minimumFractionDigits = 0
-    formatter.maximumFractionDigits = 16
-    formatter.generatesDecimalNumbers = true
-    return formatter.string(from: NSDecimalNumber(decimal: value))
-        ?? NSDecimalNumber(decimal: value).stringValue
+    let plain = plainDecimalText(value)
+    let separator = locale.decimalSeparator ?? "."
+    return separator == "." ? plain : plain.replacingOccurrences(of: ".", with: separator)
+}
+
+/// `value` in fixed notation with "." as the separator, e.g. "-1234.5".
+/// `Decimal.description` is exact (no binary floating point) and fixed-point
+/// on Apple and swift-corelibs Foundation; this normalizes it so the result
+/// never depends on how the Decimal was built: no trailing fraction zeros,
+/// no "-0", and "" for NaN rather than text a field would misread.
+func plainDecimalText(_ value: Decimal) -> String {
+    guard value.isFinite else { return "" }
+    if value.isZero { return "0" }
+    var text = value.description
+    if text.contains(".") {
+        while text.hasSuffix("0") { text.removeLast() }
+        if text.hasSuffix(".") { text.removeLast() }
+    }
+    return text == "-0" ? "0" : text
 }
 
 func displayMoney(
