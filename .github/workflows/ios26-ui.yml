@@ -18,7 +18,7 @@ jobs:
     runs-on: macos-26
     # Includes the end-to-end journeys (MoneyUpJourneyTests), which need an
     # ad-hoc signature for the App Group the widget-route queue uses.
-    timeout-minutes: 60
+    timeout-minutes: 90
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
     steps:
