@@ -16,6 +16,7 @@
     "focus_filter.unchanged" : {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Keep my setting"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"保持我的设置"}}}},
     "quick_access.focus_detail" : {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Hide amounts automatically in a Focus: Settings › Focus › choose one › Add Filter › MoneyUp."}},"zh-Hans":{"stringUnit":{"state":"translated","value":"在专注模式中自动隐藏金额：设置 › 专注模式 › 选择一个 › 添加过滤器 › MoneyUp。"}}}},
     "quick_access.focus_title" : {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Focus"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"专注模式"}}}},
+    "quick_log.more_details" : {"localizations":{"en":{"stringUnit":{"state":"translated","value":"More details"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"更多细节"}}}},
     "quick_log.more_categories" : {"localizations":{"en":{"stringUnit":{"state":"translated","value":"All categories"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"全部分类"}}}},
     "quick_log.receipt.choose_photo" : {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Choose from Photos"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"从照片中选择"}}}},
     "quick_log.receipt.choose_file" : {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Choose from Files"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"从文件中选择"}}}},

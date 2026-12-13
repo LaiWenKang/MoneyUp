@@ -89,6 +89,9 @@ extension QuickLogEntryView {
             .padding(.horizontal, 16)
             .padding(.vertical, 12)
             .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14))
+            // The container (never the amount as a value) settles back to
+            // full size once per new save; Reduce Motion keeps it still.
+            .modifier(QuickLogSavedBannerPulse(entryID: lastSavedEntryID))
             .padding(.horizontal, 12)
             .padding(.bottom, 4)
             .transition(
@@ -301,5 +304,32 @@ struct QuickLogSavedGlyph: View {
             .foregroundStyle(isUndone ? Color.secondary : Color.moneyUpPositive)
             .contentTransition(.symbolEffect(.replace))
             .symbolEffect(.bounce, options: .nonRepeating, value: reduceMotion ? nil : entryID)
+    }
+}
+
+/// The Saved banner's confirmation pulse. On each new save while the banner
+/// is showing (a new entry id), the material container dips to 97% and
+/// settles back to full size with the governed confirmation motion, so a
+/// second save in a row is visibly new. Its first appearance is the banner's
+/// own transition, so nothing pulses then. Only the container scales: the
+/// amount inside is already final and is never animated as a value. Reduce
+/// Motion (the system setting or MoneyUp's own) holds it at full size.
+struct QuickLogSavedBannerPulse: ViewModifier {
+    static let settledScale: CGFloat = 1
+    static let pulseScale: CGFloat = 0.97
+
+    let entryID: UUID
+    @Environment(\.moneyUpReduceMotion) private var reduceMotion
+
+    static func scale(isPulsing: Bool, reduceMotion: Bool) -> CGFloat {
+        isPulsing && !reduceMotion ? pulseScale : settledScale
+    }
+
+    func body(content: Content) -> some View {
+        content.phaseAnimator([false, true], trigger: entryID) { banner, isPulsing in
+            banner.scaleEffect(Self.scale(isPulsing: isPulsing, reduceMotion: reduceMotion))
+        } animation: { _ in
+            MoneyUpMotion.animation(for: .confirmation, reduceMotion: reduceMotion)
+        }
     }
 }

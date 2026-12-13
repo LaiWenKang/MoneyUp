@@ -146,7 +146,6 @@ extension QuickLogEntryView {
             .foregroundStyle(.moneyUpSecondary)
             .fixedSize(horizontal: false, vertical: true)
         }
-        prepaidFundingLifecycleAnchor
     }
 
     var addCategoryButton: some View {

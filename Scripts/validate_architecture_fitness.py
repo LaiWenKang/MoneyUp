@@ -684,7 +684,9 @@ W3_PATH_TYPE_DIGESTS: tuple[tuple[str, str, str, str], ...] = (
     # Re-pinned 2026-10-07: secondary text uses the accessible BrandTextSecondary colour (0.7.3 design pass); no behaviour change.
     # Re-pinned 2026-10-15: at accessibility text sizes the Saved banner stacks its confirmation above
     # Undo and Close, and its amount moves to a line of its own rather than being cut (QuickLogSavedSummary).
-    ("App/MoneyUp/QuickLogEntryChrome.swift", "extension", "QuickLogEntryView", "00482686e7e5c1aceaced5ea99f71106370d87b79b5c1694e046bca5294e12a2"),
+    # Re-pinned 2026-12-13: the Saved banner container (never the amount) settles 0.97 -> 1.0 once per
+    # new save through QuickLogSavedBannerPulse (MoneyUpMotion confirmation; Reduce Motion holds it still).
+    ("App/MoneyUp/QuickLogEntryChrome.swift", "extension", "QuickLogEntryView", "7de3b83e72f31114d63d5708d66adf1e9c132add517ffa650045b7bbe02d207e"),
     (
         "App/MoneyUp/QuickLogEntryBody.swift",
         "extension",
@@ -700,7 +702,12 @@ W3_PATH_TYPE_DIGESTS: tuple[tuple[str, str, str, str], ...] = (
         # Re-pinned 2026-10-17: the account and category pickers are QuickLogValuePicker, which at
         # accessibility text sizes puts the chosen value on its own line rather than cutting it to "…";
         # same bindings, options and edit marks.
-        "251c4c7cb862870d3d9599416737320f7e51c7a2adb49f9939922f99b4477733",
+        # Re-pinned 2026-12-13 (0.7.5 Hick's law): for expense, income and refund the full account and
+        # category pickers, split switch, category management and allowances fold into a collapsed
+        # "More details" row (QuickLogEntryDetailsPolicy holds it open over an unfinished or
+        # money-changing choice); transfers are unchanged; the prepaid-funding anchor stays outside;
+        # same bindings, options and edit marks (account picker shared as sourceAccountPicker).
+        "fa7974bfee966657b7ed72ad527a664094f35891078dd9c0171941a2ae92e804",
     ),
     (
         "App/MoneyUp/QuickLogEntryReceipt.swift",

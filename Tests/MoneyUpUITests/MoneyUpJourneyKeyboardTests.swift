@@ -121,10 +121,13 @@ extension MoneyUpJourneyTests {
         reveal(split, in: app)
         guard split.exists else { return ["\(variant): the split switch is missing"] }
         split.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+        // Save rides the keyboard at the bottom (0.7.5): a field under it is covered too.
+        let save = app.buttons["transaction-edit-save"]
+        expectTrue(save.waitForExistence(timeout: timeout), "\(variant): the editor's bottom Save bar is missing")
         var problems: [String] = []
         for label in [labels.splitAmount, labels.splitNote, labels.payee, labels.note] {
             if let problem = coverage(of: textInput(label, in: app), named: "\(variant)-\(label)", in: app,
-                                      below: editor, above: nil) {
+                                      below: editor, above: save) {
                 problems.append(problem)
             }
             hideKeyboard(app)
@@ -142,7 +145,8 @@ extension MoneyUpJourneyTests {
 
     /// Focuses `field` and reports where it ended up if any part of it is
     /// under the navigation bar `below`, the keyboard, a bar riding the
-    /// keyboard, or the control `above` (Log's Save bar); nil when it is clear.
+    /// keyboard, or the control `above` (Log's or the editor's Save bar); nil
+    /// when it is clear.
     private func coverage(of field: XCUIElement, named name: String, in app: XCUIApplication,
                           below navigation: XCUIElement?, above pinned: XCUIElement?) -> String? {
         reveal(field, in: app)
