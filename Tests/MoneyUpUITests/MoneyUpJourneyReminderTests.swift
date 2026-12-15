@@ -78,18 +78,27 @@ extension MoneyUpJourneyTests {
     }
 
     /// Turns a switch on or off by its knob and waits for it to settle.
+    /// A single tap can be absorbed if the form or a transient system banner
+    /// is still settling, so retry up to three times within the 15 s budget.
     func flip(_ toggle: XCUIElement, in app: XCUIApplication, to on: Bool,
               file: StaticString = #filePath, line: UInt = #line) {
-        reveal(toggle, in: app, file: file, line: line)
         let wanted = on ? "1" : "0"
-        if toggle.value as? String == wanted { return }
-        let knob = toggle.switches.firstMatch
-        if knob.exists {
-            knob.tap()
-        } else {
-            toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
+        var settled = false
+        for _ in 0..<3 where !settled {
+            reveal(toggle, in: app, file: file, line: line)
+            if toggle.value as? String == wanted {
+                settled = true
+                break
+            }
+            let knob = toggle.switches.firstMatch
+            if knob.exists && knob.isHittable {
+                knob.tap()
+            } else {
+                toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
+            }
+            settled = waitUntil(5) { toggle.value as? String == wanted }
         }
-        expectTrue(waitUntil { toggle.value as? String == wanted },
+        expectTrue(settled,
                    "The switch did not turn \(on ? "on" : "off"): \(toggle)", file: file, line: line)
     }
 
@@ -336,14 +345,16 @@ extension MoneyUpJourneyTests {
                    "Sending a test reminder gave no confirmation")
         attachScreenshot(app, "journey-reminders-test-sent")
 
+        // The test arrives about five seconds after it was sent and stays a few
+        // seconds over the top of the screen; wait it out before scrolling back
+        // up to toggle switches or go back to Settings.
+        pause(12 - Date().timeIntervalSince(sentAt))
+        expectTrue(app.state == .runningForeground, "MoneyUp stopped while a reminder arrived")
+
         // Everything off again, and Settings says so.
         flip(app.switches["settings-reminders-weekly"], in: app, to: false)
         flip(app.switches["settings-reminders-daily"], in: app, to: false)
         flip(app.switches["settings-reminders-bills"], in: app, to: false)
-        // The test arrives about five seconds after it was sent and stays a few
-        // seconds over the top of the screen; wait it out before going back.
-        pause(12 - Date().timeIntervalSince(sentAt))
-        expectTrue(app.state == .runningForeground, "MoneyUp stopped while a reminder arrived")
         leaveReminders(app)
         expectTrue(entry.waitForExistence(timeout: timeout), "Back did not return to Settings")
         expectTrue(waitUntil { spoken(entry).contains("Off") }, "Settings should say Off again: \(spoken(entry))")

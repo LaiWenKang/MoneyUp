@@ -55,7 +55,9 @@ extension MoneyUpJourneyTests {
         search.tap()
         // Return submits the search and leaves the list to the found entry.
         search.typeText("Book\n")
-        savedEntry(in: app, missing: "Search did not find the entry by name").tap()
+        _ = app.keyboards.firstMatch.waitForNonExistence(timeout: 3)
+        openSavedEntry(in: app, editorTitle: EditorLabels.chinese.title,
+                       missing: "Search did not find the entry by name")
         let problems = editorFieldsCovered(in: app, labels: .chinese, variant: "zh-ax3")
         expectTrue(problems.isEmpty, "Covered while typing:\n" + problems.joined(separator: "\n"))
     }
@@ -97,7 +99,8 @@ extension MoneyUpJourneyTests {
         let app = launch(extra: textSize.map { ["-UIPreferredContentSizeCategoryName", $0] } ?? [])
         logBookshopExpense(in: app)
         app.tabBars.buttons.element(boundBy: 1).tap()
-        savedEntry(in: app, missing: "The saved entry is missing from History").tap()
+        openSavedEntry(in: app, editorTitle: EditorLabels.english.title,
+                       missing: "The saved entry is missing from History")
         return editorFieldsCovered(in: app, labels: .english, variant: variant)
     }
 
@@ -110,6 +113,18 @@ extension MoneyUpJourneyTests {
         if !row.waitForExistence(timeout: 5) { reveal(row, in: app) }
         expectTrue(row.waitForExistence(timeout: timeout), missing)
         return row
+    }
+
+    /// Opens the saved Bookshop row in History, retrying up to three times if
+    /// the first tap lands while search dismissal or list layout is settling.
+    private func openSavedEntry(in app: XCUIApplication, editorTitle: String, missing: String) {
+        let editor = app.navigationBars[editorTitle]
+        for _ in 0..<3 where !editor.exists {
+            let row = savedEntry(in: app, missing: missing)
+            if !row.isHittable { bringIntoView(row, in: app) }
+            row.tap()
+            if editor.waitForExistence(timeout: 5) { return }
+        }
     }
 
     /// In the editor just opened: turns on the split, then checks the split
