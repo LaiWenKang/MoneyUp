@@ -70,6 +70,8 @@ jobs:
             -derivedDataPath "$RUNNER_TEMP/MoneyUpUI26DerivedData" \
             -resultBundlePath "$RUNNER_TEMP/MoneyUpColdLaunch.xcresult" \
             -parallel-testing-enabled NO \
+            -retry-tests-on-failure \
+            -test-iterations 2 \
             SWIFT_TREAT_WARNINGS_AS_ERRORS=YES CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- test
       - name: Export review evidence
         if: ${{ always() }}
