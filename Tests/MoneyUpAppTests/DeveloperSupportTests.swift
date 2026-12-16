@@ -62,7 +62,6 @@ final class DeveloperSupportTests: XCTestCase {
         session.disableDialogs = true
         session.clearTransactions()
         defer { session.clearTransactions(); session.resetToDefaultState() }
-        // Local StoreKit configuration propagates asynchronously to its daemon.
         // The local StoreKit daemon publishes the configuration asynchronously
         // and, on shared CI runners, slowly. Wait on a deadline, not a count.
         let productsDeadline = Date().addingTimeInterval(20)
@@ -83,11 +82,15 @@ final class DeveloperSupportTests: XCTestCase {
             window.rootViewController = nil
             previousKeyWindow?.makeKey()
         }
-        try await warmUpLocalSigning(session)
-        // The app host already owns its transaction observer. Do not create
-        // another observer while the test storefront is being reset.
+        // Keep a single transaction history. Clearing it after signing warm-up
+        // can reuse ID 0 while the StoreKit 2 unfinished index is still updating.
+        // A different SKU keeps the warm-up out of both measured purchases.
         let product = try XCTUnwrap(store.products.first)
-        for expectedCount in 1...2 {
+        let warmUpID = try XCTUnwrap(store.products.first { $0.id != product.id }?.id)
+        try await warmUpLocalSigning(productID: warmUpID)
+        var expectedProducts = [warmUpID]
+        guard await verifyFinishedPurchases(session, store: store, expectedProducts: expectedProducts) else { return }
+        for _ in 1...2 {
             // Exercise the same loading and duplicate-tap gates as the button.
             let loadingDeadline = Date().addingTimeInterval(15)
             while store.isLoading, Date() < loadingDeadline {
@@ -98,58 +101,71 @@ final class DeveloperSupportTests: XCTestCase {
             await store.purchase(product.id)
             XCTAssertEqual(store.messageKey, "support.thanks")
             XCTAssertNil(store.purchasingID)
-            guard await verifyFinishedPurchases(session, store: store, count: expectedCount) else { return }
+            expectedProducts.append(product.id)
+            guard await verifyFinishedPurchases(session, store: store, expectedProducts: expectedProducts) else { return }
         }
     }
 
     /// A fresh CI simulator can start with a StoreKit test certificate that
     /// fails verification ("certificate is expired", "not temporally valid")
     /// until StoreKit recovers it; the same transaction verifies a minute
-    /// later. That is signing on the runner, not the app, which rightly never
-    /// thanks for an unverified purchase. Buy once directly and wait until a
-    /// purchase verifies, then start the checked flow from a clean history.
+    /// later. Require a verified warm-up before exercising the app purchase flow.
     @MainActor
-    private func warmUpLocalSigning(_ session: SKTestSession) async throws {
-        let products = try await Product.products(for: StoreKitDeveloperSupport.productIDs)
+    private func warmUpLocalSigning(productID: String) async throws {
+        let products = try await Product.products(for: [productID])
         let product = try XCTUnwrap(products.first)
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
             .first(where: { $0.activationState == .foregroundActive }))
-        _ = try? await product.purchase(confirmIn: scene)
+        // The host's observer can finish a purchase before we see it in unfinished.
+        guard case let .success(result) = try await product.purchase(confirmIn: scene) else {
+            throw DeveloperSupportError.unavailable
+        }
+        if case let .verified(transaction) = result {
+            XCTAssertEqual(transaction.productID, productID)
+            await transaction.finish()
+            return
+        }
         let deadline = Date().addingTimeInterval(90)
         while Date() < deadline {
             for await result in StoreKit.Transaction.unfinished {
                 guard case let .verified(transaction) = result,
-                      StoreKitDeveloperSupport.productIDs.contains(transaction.productID) else { continue }
+                      transaction.productID == productID else { continue }
                 await transaction.finish()
-                session.clearTransactions()
                 return
             }
             try await Task.sleep(for: .seconds(1))
         }
-        throw XCTSkip("StoreKit's local test signing never verified a purchase on this runner.")
+        throw DeveloperSupportError.unverified
     }
 
     @MainActor
     private func verifyFinishedPurchases(
         _ session: SKTestSession,
         store: DeveloperSupportStore,
-        count: Int
+        expectedProducts: [String]
     ) async -> Bool {
         var unfinishedIDs: [UInt64] = []
         var identifiers: [UInt] = []
+        var products: [String] = []
+        let expected = expectedProducts.sorted()
         // StoreKit updates its local transaction indexes asynchronously after
         // finish returns. Verify each receipt before initiating the next buy.
         let start = Date()
         var ranLaunchPass = false
         while Date().timeIntervalSince(start) < 20 {
-            identifiers = session.allTransactions().map(\.identifier)
+            let history = session.allTransactions()
+            identifiers = history.map(\.identifier)
+            products = history.map(\.productIdentifier).sorted()
             unfinishedIDs = []
             for await result in StoreKit.Transaction.unfinished {
-                if case let .verified(value) = result, StoreKitDeveloperSupport.productIDs.contains(value.productID) {
+                // Even an unverified entry must block success. Only the app's
+                // verified transaction handler may finish a pending tip.
+                let value = result.unsafePayloadValue
+                if StoreKitDeveloperSupport.productIDs.contains(value.productID) {
                     unfinishedIDs.append(value.id)
                 }
             }
-            if Set(identifiers).count == count, unfinishedIDs.isEmpty { return true }
+            if products == expected, Set(identifiers).count == expected.count, unfinishedIDs.isEmpty { return true }
             // On shared CI runners the local StoreKit daemon can drop a finish
             // sent right after a purchase. The guarantee is that a tip always
             // ends finished: by the purchase, or by the pass the app runs at
@@ -160,7 +176,8 @@ final class DeveloperSupportTests: XCTestCase {
             }
             try? await Task.sleep(for: .milliseconds(200))
         }
-        XCTAssertEqual(Set(identifiers).count, count, "Distinct local purchases: \(identifiers)")
+        XCTAssertEqual(products, expected, "Local product history after \(expected.count) purchases")
+        XCTAssertEqual(Set(identifiers).count, expected.count, "Distinct local purchases: \(identifiers)")
         XCTAssertTrue(unfinishedIDs.isEmpty, "Local purchases: \(identifiers); unfinished: \(unfinishedIDs)")
         return false
     }
