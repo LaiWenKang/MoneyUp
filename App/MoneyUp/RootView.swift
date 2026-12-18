@@ -310,6 +310,7 @@ struct MainTabView: View {
     @State private var historyCrossTabNavigation = HistoryCrossTabNavigationState()
     @State private var reportingClock: AppReportingClockState
     @State private var isShowingWhatsNew = false
+    @State private var isShowingWeeklyReview = false
     @State private var hasCheckedForUpdate = false
 
     init(
@@ -393,6 +394,17 @@ struct MainTabView: View {
         .environment(\.moneyUpReduceMotion, model.displayPreferences.reducesMotion)
         .environment(\.moneyUpShowsIllustrations, model.displayPreferences.showsIllustrations)
         .background { DisplayPreferenceFailurePresenter() }
+        .sheet(isPresented: $isShowingWeeklyReview) {
+            NavigationStack {
+                SpendingReviewView()
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button("action.done") { isShowingWeeklyReview = false }
+                        }
+                    }
+            }
+            .environment(\.appReportingSnapshot, reportingClock.snapshot)
+        }
         .sheet(isPresented: $isShowingWhatsNew) {
             WhatsNewSheet()
         }
@@ -505,6 +517,7 @@ struct MainTabView: View {
 
     @discardableResult
     private func openRequestedOverview() -> Bool {
+        let showReview = overviewNavigation.wantsWeeklyReview
         guard let destination = overviewNavigation.consume(
             isReady: model.state == .ready,
             isActive: scenePhase == .active,
@@ -512,6 +525,7 @@ struct MainTabView: View {
         ) else { return false }
         MoneyUpKeyboard.dismiss()
         isShowingWhatsNew = false
+        isShowingWeeklyReview = showReview
         switch destination {
         case .today: selectedSection = .today
         case .budget:

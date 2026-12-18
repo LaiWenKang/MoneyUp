@@ -6,13 +6,19 @@ import Observation
 final class MoneyUpOverviewNavigation {
     private(set) var pending: MoneyUpOverviewRoute?
 
-    func request(_ destination: MoneyUpOverviewRoute) {
+    private(set) var wantsWeeklyReview = false
+
+    func request(_ destination: MoneyUpOverviewRoute, weeklyReview: Bool = false) {
+        wantsWeeklyReview = weeklyReview
         pending = destination
     }
 
     func consume(isReady: Bool, isActive: Bool, isCovered: Bool) -> MoneyUpOverviewRoute? {
         guard isReady, isActive, !isCovered else { return nil }
-        defer { pending = nil }
+        defer {
+            pending = nil
+            wantsWeeklyReview = false
+        }
         return pending
     }
 }

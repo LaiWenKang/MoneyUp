@@ -30,6 +30,45 @@ final class AppwideExperienceTests: XCTestCase {
         XCTAssertEqual(navigation.consume(isReady: true, isActive: true, isCovered: false), .budget)
     }
 
+    @MainActor
+    func testWeeklyReminderWaitsForUnlockAndNextWidgetDoesNotInheritReview() {
+        let navigation = MoneyUpOverviewNavigation()
+        navigation.request(.today, weeklyReview: true)
+        XCTAssertNil(navigation.consume(isReady: true, isActive: false, isCovered: false))
+        XCTAssertNil(navigation.consume(isReady: true, isActive: true, isCovered: true))
+        XCTAssertTrue(navigation.wantsWeeklyReview)
+        XCTAssertEqual(navigation.consume(isReady: true, isActive: true, isCovered: false), .today)
+        XCTAssertFalse(navigation.wantsWeeklyReview)
+        navigation.request(.today, weeklyReview: true)
+        navigation.request(.budget)
+        XCTAssertFalse(navigation.wantsWeeklyReview)
+        XCTAssertEqual(navigation.consume(isReady: true, isActive: true, isCovered: false), .budget)
+    }
+
+    @MainActor
+    func testSpendingReviewRequiresFullAccessToOneReadyBook() async throws {
+        let fixture = try AppModelFixture()
+        defer { fixture.removeFiles() }
+        let model = fixture.model()
+        model.state = .ready
+        XCTAssertTrue(model.canReviewSpending)
+        model.isLogOnlyAccess = true
+        XCTAssertFalse(model.canReviewSpending)
+        model.isLogOnlyAccess = false
+        model.isScreenLocked = true
+        XCTAssertFalse(model.canReviewSpending)
+        model.isScreenLocked = false
+        model.requiresAuthenticationPrivacyCover = true
+        XCTAssertFalse(model.canReviewSpending)
+        model.requiresAuthenticationPrivacyCover = false
+        model.isBookReplacementInProgress = true
+        XCTAssertFalse(model.canReviewSpending)
+        model.isBookReplacementInProgress = false
+        model.state = .launching
+        XCTAssertFalse(model.canReviewSpending)
+        await fixture.store.close()
+    }
+
     func testOverviewURLsAreExactAndNeverCarryFinancialInputs() throws {
         for route in MoneyUpOverviewRoute.allCases {
             let url = try XCTUnwrap(route.url)

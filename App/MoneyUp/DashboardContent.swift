@@ -19,6 +19,18 @@ extension DashboardView {
                     headline
                     upcomingCard
                     IntelligenceSummaryLink()
+                    NavigationLink {
+                        SpendingReviewView()
+                    } label: {
+                        MoneyUpCard {
+                            HStack {
+                                Label("review.title", systemImage: "calendar.badge.clock")
+                                Spacer()
+                                Image(systemName: "chevron.right").accessibilityHidden(true)
+                            }
+                        }
+                    }
+                    .accessibilityIdentifier("today-spending-review")
                     if model.displayPreferences.showsTodayTrend { insightsCard }
                     if showsPositionCard { positionCard }
                     monthlyBudgetCard
