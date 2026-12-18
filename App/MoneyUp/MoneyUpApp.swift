@@ -185,6 +185,7 @@ struct MoneyUpApp: App {
     private func takeReminderRoute() {
         switch ReminderCenter.shared.takePendingRoute() {
         case .today: overviewNavigation.request(.today)
+        case .weeklyReview: overviewNavigation.request(.today, weeklyReview: true)
         case .log: _ = quickActionRouteBroker.submit(.expense)
         case nil: break
         }

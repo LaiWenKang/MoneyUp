@@ -690,7 +690,7 @@ extension CalendarView {
     }
 }
 
-private struct AddScheduleSheet: View {
+struct AddScheduleSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(AppModel.self) private var model
 
@@ -871,7 +871,7 @@ private struct AddScheduleSheet: View {
     }
 }
 
-private extension RecurrenceFrequency {
+extension RecurrenceFrequency {
     var localizedTitle: LocalizedStringKey {
         switch self {
         case .weekly: "schedule.weekly"

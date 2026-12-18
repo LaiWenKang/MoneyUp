@@ -450,6 +450,8 @@ struct QuickLogEntryView: View {
     @State var isScanning = false
     @State var smartMessage: String?
     @State var lastSavedEntryID: UUID?
+    @State var savedEntryForEditing: JournalEntry?
+    @State var openingSavedEntryID: UUID?
     @State var isUndoing = false
     @State var successFeedback = 0
     /// Undo succeeded; the banner says so briefly before it leaves.

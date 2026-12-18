@@ -6,10 +6,27 @@ MoneyUp is a local-first iOS budget and personal-finance app. It combines fast
 logging with a balanced ledger, multi-level budgets, a finance calendar,
 on-device charts, accounts and holdings, and spreadsheet-friendly export.
 
+[Download MoneyUp: CowCome on the App Store](https://apps.apple.com/app/id6804665286)
+for iPhone with iOS 18 or later. Search for **CowCome** to find the app.
+[Get help or send feedback](SUPPORT.md) in English or Simplified Chinese.
+Keep balances, names and receipts out of reports.
+
+[在 App Store 下载 MoneyUp: CowCome](https://apps.apple.com/app/id6804665286)，
+也可搜索 **CowCome**。如需帮助或反馈问题，请查看[支持指南](SUPPORT.md)。
+请勿在反馈中提供余额、姓名或收据。
+
+[Set up payment shortcuts · 付款后快捷记账](docs/PAYMENT_SHORTCUTS.md)
+
 ## Project status
 
-MoneyUp's source app identity is **Founders Beta 0.7.4 (source build 11)**.
-This candidate extends the feedback baseline merged through pull request #40
+The public iPhone release is **0.7.5**. Editing a transaction now preserves
+every digit of its saved amount, and the Save button stays above the keyboard.
+The build number in `project.yml` is separate from the one Apple distributes.
+
+<details>
+<summary>Earlier Founders Beta work through 0.7.4</summary>
+
+The 0.7.4 candidate extended the feedback baseline merged through pull request #40
 with exact split assistance, stronger keyboard avoidance, direct hierarchical
 category management, default-on eligible on-device assistance, useful
 History shortcuts, general loan purposes, account-aware allowances, selectable
@@ -40,14 +57,10 @@ The coding assistant's Apple platform skill library is vendored under
 The app-wide follow-up adds exact goal contribution previews, snapshot-history
 charts, Log direction graphics, further draft/keyboard fixes, and explicit
 Smart Overview cold routing. See [app-wide review and evidence](docs/APPWIDE_EXPERIENCE_REVIEW.md).
-The prior merged baseline passed release,
-architecture, recovery, privacy, core/app-model, unsigned app/widget Simulator,
-and serial performance CI; build 11 must repeat those exact-head gates. Physical iPhone migration,
-restore, accessibility, performance, signed-binary, TestFlight-processing,
-closed-beta, and App Review evidence remain release gates. Developers can
-install the app from source on an iOS 18 device through Xcode.
 
-The beta includes:
+</details>
+
+## Features
 
 - an encrypted SQLCipher database with a random 256-bit app-generated,
   device-bound key;
@@ -196,7 +209,7 @@ The beta includes:
   and semantic off-white or deep-charcoal surfaces with no pure-white or
   pure-black primary canvas; a lock screen that names the biometry the device
   actually has; and in-app release notes;
-- an App Store privacy manifest, an in-app bilingual privacy and beta guide,
+- an App Store privacy manifest, an in-app bilingual privacy and support guide,
   backup exclusion for non-restorable ciphertext, and confirmations before
   permanent transaction, schedule, or holding deletion;
 - SQLCipher schema-10 normalized journal, receipt, budget-attribution,
@@ -211,11 +224,9 @@ The beta includes:
   budget changes are never auto-applied;
 - source-configured Swift domain and app-model suites, an unsigned iOS
   Simulator app/widget build gate, and a serial Release 10,000-entry/20-schedule
-  measurement baseline configured to retain raw and JSON evidence; the prior
-  build-10 candidate passed all four automated CI jobs in runs 300 and 301,
-  while build 11 requires its own exact-head result.
+  measurement baseline configured to retain raw and JSON evidence.
 
-The unified 0.7.1 candidate still requires signed exact-binary validation,
+The earlier 0.7.1 candidate required signed exact-binary validation,
 physical upgrade/restore and 10,000-entry performance drills, bilingual
 visual/accessibility/widget checks, the founder/co-tester seven-day run, closed
 beta, and App Store gates. Source implementation is not evidence that those
@@ -225,9 +236,14 @@ readable plaintext and should be protected. The complete requirement/evidence sp
 feedback-to-implementation overlay is in
 [0.7.1 release scope](docs/RELEASE_0.7.1.md).
 
-## Install the beta
+## Installation
 
-### iPhone-only tester
+### App Store
+
+[Get MoneyUp on the App Store](https://apps.apple.com/app/id6804665286).
+You can install the public version without a TestFlight invitation.
+
+### Invited TestFlight testers
 
 Install Apple's TestFlight app, open the private MoneyUp invitation, and tap
 Install. MoneyUp itself has no

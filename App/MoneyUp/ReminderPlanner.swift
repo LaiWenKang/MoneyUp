@@ -40,6 +40,7 @@ struct PlannedReminder: Equatable, Sendable {
     enum Route: String, Sendable {
         /// Opens Today, where the due item waits for review.
         case today
+        case weeklyReview
         /// Opens Log, exactly like a widget tap.
         case log
     }
@@ -169,7 +170,7 @@ enum ReminderPlanner {
                 identifier: identifierPrefix + "weekly.\(dayKey(day, calendar: calendar))",
                 fireDate: fireDate,
                 message: .weeklyReview,
-                route: .today,
+                route: .weeklyReview,
                 style: preferences.style
             )
         }

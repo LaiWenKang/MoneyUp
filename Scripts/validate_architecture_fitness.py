@@ -686,7 +686,10 @@ W3_PATH_TYPE_DIGESTS: tuple[tuple[str, str, str, str], ...] = (
     # Undo and Close, and its amount moves to a line of its own rather than being cut (QuickLogSavedSummary).
     # Re-pinned 2026-12-13: the Saved banner container (never the amount) settles 0.97 -> 1.0 once per
     # new save through QuickLogSavedBannerPulse (MoneyUpMotion confirmation; Reduce Motion holds it still).
-    ("App/MoneyUp/QuickLogEntryChrome.swift", "extension", "QuickLogEntryView", "7de3b83e72f31114d63d5708d66adf1e9c132add517ffa650045b7bbe02d207e"),
+    # Re-pinned 2026-12-18: only a fully unlocked post-save banner can show budget feedback or
+    # present the existing transaction editor. QuickLogFormPresentation groups form styling
+    # and sheet state to bound SwiftUI depth. Typed inputs and assistance are unchanged.
+    ("App/MoneyUp/QuickLogEntryChrome.swift", "extension", "QuickLogEntryView", "8174596d04d653afbca298735e7846b00f4d2d2320cfc349c9aefdbf60d30ff0"),
     (
         "App/MoneyUp/QuickLogEntryBody.swift",
         "extension",

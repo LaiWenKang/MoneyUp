@@ -61,13 +61,18 @@ struct DashboardView: View {
     }
 
     var cashDebtPosition: DerivedValue<CashDebtPosition> {
+        Self.cashDebtPosition(for: model)
+    }
+
+    static func cashDebtPosition(for model: AppModel) -> DerivedValue<CashDebtPosition> {
         guard let currency = model.profile?.baseCurrency else {
             return .unavailable(.appNotReady)
         }
         var cash = Decimal.zero
         var debt = Decimal.zero
         do {
-            for account in cashAndDebtAccounts where account.currency == currency {
+            let accounts = model.allUserAccounts.filter(DashboardAccountPolicy.isIncludedInCashAndDebt)
+            for account in accounts where account.currency == currency {
                 switch model.displayBalanceResult(for: account) {
                 case let .available(balance):
                     if account.kind == .liability {

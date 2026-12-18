@@ -3,10 +3,11 @@ import SwiftUI
 extension QuickLogEntryView {
     var quickLogFormChrome: some View {
         quickLogFormContent
-            .scrollContentBackground(.hidden)
-            .background(Color.moneyUpBackground)
-            .scrollDismissesKeyboard(.interactively)
-            .disabled(isSaving || isUndoing || isClearingDraft)
+            .modifier(QuickLogFormPresentation(
+                busy: isSaving || isUndoing || isClearingDraft,
+                savedEntryForEditing: $savedEntryForEditing,
+                openingSavedEntryID: $openingSavedEntryID
+            ))
             .navigationTitle(title)
             .moneyUpNavigationSurface()
             .navigationBarTitleDisplayMode(.inline)
@@ -48,7 +49,8 @@ extension QuickLogEntryView {
         let layout = stacked
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
             : AnyLayout(HStackLayout(spacing: 12))
-        return layout {
+        return VStack(alignment: .leading, spacing: 4) {
+            layout {
                 Label {
                     QuickLogSavedSummary(
                         title: showsUndoneConfirmation ? "quick_log.removed" : "quick_log.saved",
@@ -86,19 +88,23 @@ extension QuickLogEntryView {
                     .disabled(isUndoing)
                 }
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 12)
-            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14))
-            // The container (never the amount as a value) settles back to
-            // full size once per new save; Reduce Motion keeps it still.
-            .modifier(QuickLogSavedBannerPulse(entryID: lastSavedEntryID))
-            .padding(.horizontal, 12)
-            .padding(.bottom, 4)
-            .transition(
-                MoneyUpMotion.confirmationTransition(
-                    reduceMotion: accessibilityReduceMotion
-                )
+            if model.canReviewSpending, !showsUndoneConfirmation {
+                savedEntryActions(id: lastSavedEntryID)
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14))
+        // The container (never the amount as a value) settles back to
+        // full size once per new save; Reduce Motion keeps it still.
+        .modifier(QuickLogSavedBannerPulse(entryID: lastSavedEntryID))
+        .padding(.horizontal, 12)
+        .padding(.bottom, 4)
+        .transition(
+            MoneyUpMotion.confirmationTransition(
+                reduceMotion: accessibilityReduceMotion
             )
+        )
     }
 
     /// A capture made while locked that could not open automatically because
