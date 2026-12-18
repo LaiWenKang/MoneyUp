@@ -26,7 +26,7 @@ struct SpendingReviewView: View {
     }
 }
 
-private struct SpendingReviewContent: View {
+struct SpendingReviewContent: View {
     private struct Request: Equatable {
         let day: ReportingDayIdentity
         let revision: UInt64

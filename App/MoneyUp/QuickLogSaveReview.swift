@@ -1,6 +1,32 @@
 import MoneyUpCore
 import SwiftUI
 
+/// Keep the nested SwiftUI type for Log within its on-device stack budget.
+/// The editor is hosted by the form so clearing the banner never removes it.
+struct QuickLogFormPresentation: ViewModifier {
+    @Environment(AppModel.self) private var model
+    let busy: Bool
+    @Binding var savedEntryForEditing: JournalEntry?
+    @Binding var openingSavedEntryID: UUID?
+
+    func body(content: Content) -> some View {
+        content
+            .scrollContentBackground(.hidden)
+            .background(Color.moneyUpBackground)
+            .scrollDismissesKeyboard(.interactively)
+            .disabled(busy)
+            .sheet(item: $savedEntryForEditing) { entry in
+                if model.canReviewSpending {
+                    NavigationStack { TransactionEditView(entry: entry) }
+                }
+            }
+            .onChange(of: model.canReviewSpending ? model.logicalBookRevision : nil) { _, _ in
+                savedEntryForEditing = nil
+                openingSavedEntryID = nil
+            }
+    }
+}
+
 extension QuickLogEntryView {
     func savedEntryActions(id: UUID) -> some View {
         let layout = dynamicTypeSize.isAccessibilitySize

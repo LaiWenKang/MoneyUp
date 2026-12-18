@@ -117,6 +117,45 @@ final class AppwideRenderEvidenceTests: XCTestCase {
     }
 
     @MainActor
+    func testSpendingReviewScreensRenderWithScheduledBillsAndIncome() async throws {
+        let (fixture, model, snapshot) = try await makeFixture()
+        defer { fixture.removeFiles() }
+        let previous = UserDefaults.standard.object(forKey: MoneyAmountPrivacy.storageKey)
+        UserDefaults.standard.set(false, forKey: MoneyAmountPrivacy.storageKey)
+        defer {
+            if let previous { UserDefaults.standard.set(previous, forKey: MoneyAmountPrivacy.storageKey) }
+            else { UserDefaults.standard.removeObject(forKey: MoneyAmountPrivacy.storageKey) }
+        }
+        let income = try XCTUnwrap(model.incomeCategories.first)
+        model.scheduledTransactions = try [
+            ScheduledTransaction(
+                kind: .expense, name: "Groceries", amount: Money(80, currency: fixture.sgd),
+                accountID: fixture.wallet.id, categoryAccountID: fixture.food.id,
+                nextOccurrence: snapshot.reportingDayEnd, frequency: .weekly,
+                recurrenceTimeZoneIdentifier: snapshot.calendar.timeZone.identifier
+            ),
+            ScheduledTransaction(
+                kind: .income, name: "Salary", amount: Money(4_000, currency: fixture.sgd),
+                accountID: fixture.wallet.id, categoryAccountID: income.id,
+                nextOccurrence: XCTUnwrap(snapshot.calendar.date(byAdding: .day, value: 12, to: snapshot.reportingDayStart)),
+                frequency: .monthly, recurrenceTimeZoneIdentifier: snapshot.calendar.timeZone.identifier
+            )
+        ]
+        model.state = .ready
+        XCTAssertTrue(model.canReviewSpending)
+        await capture(NavigationStack { SpendingReviewView() }
+            .environment(model).environment(\.appReportingSnapshot, snapshot)
+            .preferredColorScheme(.light), name: "spending-review", language: .simplifiedChinese)
+        await capture(NavigationStack { PaydayReviewView(snapshot: snapshot) }
+            .environment(model).preferredColorScheme(.dark), name: "payday-review", language: .simplifiedChinese)
+        await capture(NavigationStack { RecurringReviewView(snapshot: snapshot) }
+            .environment(model).preferredColorScheme(.light), name: "recurring-review", width: 320)
+        await capture(NavigationStack { PaymentAutomationGuide() }
+            .preferredColorScheme(.light), name: "payment-shortcuts", language: .simplifiedChinese)
+        await fixture.store.close()
+    }
+
+    @MainActor
     func testRenderEveryPrimaryTabAndPlanningTool() async throws {
         let (fixture, model, snapshot) = try await makeFixture()
         defer { fixture.removeFiles() }

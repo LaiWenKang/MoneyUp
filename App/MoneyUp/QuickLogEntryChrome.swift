@@ -3,19 +3,11 @@ import SwiftUI
 extension QuickLogEntryView {
     var quickLogFormChrome: some View {
         quickLogFormContent
-            .scrollContentBackground(.hidden)
-            .background(Color.moneyUpBackground)
-            .scrollDismissesKeyboard(.interactively)
-            .disabled(isSaving || isUndoing || isClearingDraft)
-            .sheet(item: $savedEntryForEditing) { entry in
-                if model.canReviewSpending {
-                    NavigationStack { TransactionEditView(entry: entry) }
-                }
-            }
-            .onChange(of: model.canReviewSpending ? model.logicalBookRevision : nil) { _, _ in
-                savedEntryForEditing = nil
-                openingSavedEntryID = nil
-            }
+            .modifier(QuickLogFormPresentation(
+                busy: isSaving || isUndoing || isClearingDraft,
+                savedEntryForEditing: $savedEntryForEditing,
+                openingSavedEntryID: $openingSavedEntryID
+            ))
             .navigationTitle(title)
             .moneyUpNavigationSurface()
             .navigationBarTitleDisplayMode(.inline)
