@@ -54,6 +54,24 @@ final class ScreenshotReceiptJourneyTests: XCTestCase {
     }
 
     @MainActor
+    func testDuitNowTransferRequiresUserChoiceBeforeAnyExpenseDraft() async throws {
+        let fixture = try AppModelFixture()
+        defer { fixture.removeFiles() }
+        let recognition = ReceiptRecognitionResult(
+            lines: ["DuitNow Transfer", "Transfer successful", "Transfer amount RM 25.00", "Balance RM 900.00"],
+            meanConfidence: 1, lineConfidences: [1, 1, 1, 1]
+        )
+        let model = fixture.model(receiptRecognizer: { _ in recognition })
+        let result = try await model.receiptAnalysis(from: Data([0]), prefersDayFirst: true)
+        XCTAssertEqual(result?.bankReview, .checkTransfer)
+        XCTAssertEqual(result?.amountCandidates, [25])
+        XCTAssertTrue(result?.draft.isEmpty == true)
+        let plain = try await model.receiptDraft(from: Data([0]), prefersDayFirst: true)
+        XCTAssertNil(plain)
+        await fixture.store.close()
+    }
+
+    @MainActor
     func testPartialRecognitionAuthoritySurvivesBoundingAndParser() async throws {
         let fixture = try AppModelFixture()
         defer { fixture.removeFiles() }

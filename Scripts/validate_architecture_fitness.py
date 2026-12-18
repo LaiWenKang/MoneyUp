@@ -718,7 +718,8 @@ W3_PATH_TYPE_DIGESTS: tuple[tuple[str, str, str, str], ...] = (
         "QuickLogEntryView",
         # Re-pinned 2026-09-30: receipts come from a photo, the document camera or a chosen file; a PDF is
         # read from its own text and kept as chosen.
-        "6b04025ea7a14987ca941bdb13c9dd2f7ae13b050c3471ad4c1e6736fe5fc676",
+        # Re-pinned 2026-12-18: Bank reviews outside the compatible expense path leave the draft untouched.
+        "d9104ccc5bde85838c85e369a46c6970835f00720238778e1ab6c9af944c4725",
     ),
     (
         W3_REVIEWED_ENTRY_ASSISTANCE_PATH,
@@ -732,7 +733,8 @@ W3_PATH_TYPE_DIGESTS: tuple[tuple[str, str, str, str], ...] = (
         "extension",
         "QuickLogEntryView",
         # Re-pinned 2026-10-07: secondary text uses the accessible BrandTextSecondary colour (0.7.3 design pass); no behaviour change.
-        "69bbcd743fad48a4c1b767a3d2b1858968b9afcf0c738985da8dc41b881e512f",
+        # Re-pinned 2026-12-18: Unconfirmed bank receipts expose a warning without candidate buttons.
+        "a8e98f3f7fb781cda5990eb1bdab0474101e5de546a05448e6c3d25130714630",
     ),
 )
 W3_PATH_TYPE_ATTRIBUTES = {

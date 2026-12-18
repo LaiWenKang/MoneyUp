@@ -269,6 +269,14 @@ extension QuickLogEntryView {
             smartMessage = AppLocalization.string("quick_log.scan_context_changed")
             return false
         }
+        // A bank review can explain why no fields were filled. Keep the
+        // existing user draft untouched and expose only the allowed choices.
+        if result.bankReview != nil, result.requiresExplicitReview || kind != .expense
+            || !result.currencyEvidence.permitsAutomaticFill(in: selectedAccountCurrency) {
+            receiptResult = result
+            smartMessage = nil
+            return true
+        }
         guard !result.draft.isEmpty else {
             receiptResult = nil
             smartMessage = AppLocalization.string("quick_log.smart_nothing_found")

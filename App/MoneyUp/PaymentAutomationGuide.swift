@@ -6,6 +6,15 @@ struct PaymentAutomationGuide: View {
     var body: some View {
         List {
             Section {
+                Text("bank_receipt.trigger")
+                Text("bank_receipt.menu")
+                Text("automation.receipt")
+            } header: {
+                Label("bank_receipt.title", systemImage: "qrcode")
+            } footer: {
+                Text("bank_receipt.reminder")
+            }
+            Section {
                 Text("automation.wallet_trigger")
                 Text("automation.wallet_action")
                 Text("automation.wallet_fallback")
@@ -19,11 +28,6 @@ struct PaymentAutomationGuide: View {
                 Text("automation.message_fields")
             } header: {
                 Label("automation.messages", systemImage: "envelope")
-            }
-            Section {
-                Text("automation.receipt")
-            } header: {
-                Label("automation.qr", systemImage: "qrcode")
             }
             Section {
                 NavigationLink("settings.reminders") { ReminderSettingsView() }
