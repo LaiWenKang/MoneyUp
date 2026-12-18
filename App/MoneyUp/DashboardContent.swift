@@ -19,18 +19,9 @@ extension DashboardView {
                     headline
                     upcomingCard
                     IntelligenceSummaryLink()
-                    NavigationLink {
-                        SpendingReviewView()
-                    } label: {
-                        MoneyUpCard {
-                            HStack {
-                                Label("review.title", systemImage: "calendar.badge.clock")
-                                Spacer()
-                                Image(systemName: "chevron.right").accessibilityHidden(true)
-                            }
-                        }
+                    if !dynamicTypeSize.isAccessibilitySize {
+                        spendingReviewLink
                     }
-                    .accessibilityIdentifier("today-spending-review")
                     if model.displayPreferences.showsTodayTrend { insightsCard }
                     if showsPositionCard { positionCard }
                     monthlyBudgetCard
@@ -51,6 +42,11 @@ extension DashboardView {
                 }
             }
             .toolbar {
+                if dynamicTypeSize.isAccessibilitySize {
+                    ToolbarItem(placement: .topBarLeading) {
+                        spendingReviewLink
+                    }
+                }
                 ToolbarItemGroup(placement: .primaryAction) {
                     MoneyUpAmountPrivacyButton()
                     NavigationLink {
@@ -88,6 +84,30 @@ extension DashboardView {
                     }
             }
         }
+    }
+
+    /// At accessibility sizes the calendar button stays within reach in
+    /// the navigation bar. The full title remains its VoiceOver label.
+    private var spendingReviewLink: some View {
+        NavigationLink {
+            SpendingReviewView()
+        } label: {
+            if dynamicTypeSize.isAccessibilitySize {
+                Label("review.title", systemImage: "calendar.badge.clock")
+                    .labelStyle(.iconOnly)
+            } else {
+                MoneyUpCard {
+                    HStack {
+                        Label("review.title", systemImage: "calendar.badge.clock")
+                            .fixedSize(horizontal: false, vertical: true)
+                        Spacer(minLength: 4)
+                        Image(systemName: "chevron.right").accessibilityHidden(true)
+                    }
+                }
+            }
+        }
+        .accessibilityLabel("review.title")
+        .accessibilityIdentifier("today-spending-review")
     }
 
     /// Pinned categories lead once the user has chosen any; until then the

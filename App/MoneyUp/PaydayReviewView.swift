@@ -65,6 +65,8 @@ struct PaydayReviewView: View {
         .navigationTitle("review.payday")
         .navigationBarTitleDisplayMode(.inline)
         .moneyUpNavigationSurface()
+        .environment(\.calendar, snapshot.calendar)
+        .environment(\.timeZone, snapshot.calendar.timeZone)
         .toolbar {
             MoneyUpKeyboardDoneToolbar()
             ToolbarItem(placement: .primaryAction) { MoneyUpAmountPrivacyButton() }

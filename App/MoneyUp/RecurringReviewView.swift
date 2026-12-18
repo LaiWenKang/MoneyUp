@@ -40,9 +40,11 @@ struct RecurringReviewView: View {
             rows(schedules, status: .ended, title: "review.ended")
         }
         .disabled(changingStatus)
-        .navigationTitle("review.recurring")
+        .navigationTitle("review.recurring_short")
         .navigationBarTitleDisplayMode(.inline)
         .moneyUpNavigationSurface()
+        .environment(\.calendar, snapshot.calendar)
+        .environment(\.timeZone, snapshot.calendar.timeZone)
         .toolbar { ToolbarItem(placement: .primaryAction) { MoneyUpAmountPrivacyButton() } }
         .sheet(isPresented: $adding) { AddScheduleSheet() }
         .sheet(item: $editing) { item in AddScheduleSheet(schedule: item) }
