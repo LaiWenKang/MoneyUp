@@ -6,34 +6,36 @@ extension QuickLogEntryView {
     @ViewBuilder
     func receiptSuggestions(_ result: ReceiptParseResult) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Label("quick_log.scan_ready", systemImage: "checkmark.circle.fill")
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(.tint)
-            if result.requiresExplicitReview {
-                Text("quick_log.scan_partial_review").font(.footnote).foregroundStyle(Color.moneyUpWarning)
+            ReceiptReviewHeading(result: result)
+            if result.bankReview != .unconfirmed && result.bankReview != .unclearAmount {
+                receiptChoices(result)
             }
-            if result.dateCandidates.isEmpty {
-                Text("quick_log.scan_date_review").font(.footnote).foregroundStyle(.moneyUpSecondary)
-            }
-            Text("quick_log.scan_review")
-                .font(.footnote)
-                .foregroundStyle(.moneyUpSecondary)
-            if let confidence = result.overallConfidence {
-                Label(
-                    captureConfidenceText(confidence),
-                    systemImage: confidence == .low
-                        ? "questionmark.circle" : "checkmark.seal"
-                )
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(.moneyUpSecondary)
-            }
-            receiptCurrencyNotice(result.currencyEvidence)
-            receiptAmountCandidates(result)
-            receiptMerchantCandidates(result.merchantCandidateDetails)
-            receiptDateCandidates(result.dateCandidateDetails)
-            receiptCategoryCandidate(result)
         }
         .accessibilityElement(children: .contain)
+    }
+
+    @ViewBuilder
+    private func receiptChoices(_ result: ReceiptParseResult) -> some View {
+        if result.dateCandidates.isEmpty {
+            Text("quick_log.scan_date_review").font(.footnote).foregroundStyle(.moneyUpSecondary)
+        }
+        Text("quick_log.scan_review")
+            .font(.footnote)
+            .foregroundStyle(.moneyUpSecondary)
+        if let confidence = result.overallConfidence {
+            Label(
+                captureConfidenceText(confidence),
+                systemImage: confidence == .low
+                    ? "questionmark.circle" : "checkmark.seal"
+            )
+            .font(.caption.weight(.semibold))
+            .foregroundStyle(.moneyUpSecondary)
+        }
+        receiptCurrencyNotice(result.currencyEvidence)
+        receiptAmountCandidates(result)
+        receiptMerchantCandidates(result.merchantCandidateDetails)
+        receiptDateCandidates(result.dateCandidateDetails)
+        receiptCategoryCandidate(result)
     }
 
     @ViewBuilder
@@ -257,5 +259,38 @@ extension QuickLogEntryView {
             return AppLocalization.string("quick_log.scan_reason_amount_shape")
         }
         return AppLocalization.string("quick_log.scan_reason_pattern")
+    }
+}
+
+/// A failed or ambiguous bank notice never gets the green success heading.
+private struct ReceiptReviewHeading: View {
+    let result: ReceiptParseResult
+
+    var body: some View {
+        switch result.bankReview {
+        case .unconfirmed:
+            warning("bank_receipt.unconfirmed")
+        case .unclearAmount:
+            warning("bank_receipt.amount")
+        case .checkTransfer:
+            warning("bank_receipt.transfer")
+        case .merchantPayment:
+            Label("bank_receipt.merchant", systemImage: "qrcode")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.tint)
+        case nil:
+            Label("quick_log.scan_ready", systemImage: "checkmark.circle.fill")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.tint)
+            if result.requiresExplicitReview {
+                Text("quick_log.scan_partial_review").font(.footnote).foregroundStyle(Color.moneyUpWarning)
+            }
+        }
+    }
+
+    private func warning(_ key: LocalizedStringKey) -> some View {
+        Label(key, systemImage: "exclamationmark.triangle")
+            .font(.footnote.weight(.medium))
+            .foregroundStyle(Color.moneyUpWarning)
     }
 }

@@ -85,6 +85,7 @@ public struct ReceiptParseResult: Equatable, Sendable {
     public let recognizedText: String?
     public let currencyEvidence: ReceiptCurrencyEvidence
     public let requiresExplicitReview: Bool
+    public let bankReview: BankReceiptReview?
 
     public init(
         draft: TransactionDraft,
@@ -101,7 +102,8 @@ public struct ReceiptParseResult: Equatable, Sendable {
         categoryCandidateDetails: [ReceiptCandidate<ReceiptCategoryHint>]? = nil,
         recognizedText: String? = nil,
         currencyEvidence: ReceiptCurrencyEvidence = ReceiptCurrencyEvidence(),
-        requiresExplicitReview: Bool = false
+        requiresExplicitReview: Bool = false,
+        bankReview: BankReceiptReview? = nil
     ) {
         self.draft = draft
         self.amountCandidates = amountCandidates
@@ -130,6 +132,7 @@ public struct ReceiptParseResult: Equatable, Sendable {
         self.recognizedText = recognizedText
         self.currencyEvidence = currencyEvidence
         self.requiresExplicitReview = requiresExplicitReview
+        self.bankReview = bankReview
     }
 
     private static func compatibilityCandidate<Value: Equatable & Sendable>(
@@ -308,6 +311,12 @@ public enum ReceiptTextParser {
             ocrConfidence: ocrConfidence,
             lineConfidences: ocrLineConfidences
         )
+        if let bank = BankReceipt.read(
+            input, now: now, calendar: calendar, prefersDayFirst: prefersDayFirst,
+            requiresReview: requiresExplicitReview
+        ) {
+            return bank
+        }
         let amounts = rankedAmounts(in: input.lines, locale: locale)
         let merchants = rankedMerchants(in: input.lines)
         let dates = rankedDates(
