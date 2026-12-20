@@ -56,7 +56,9 @@ extension MoneyUpJourneyTests {
             steps += 1
             if element.exists {
                 let towardsTop = element.frame.midY < app.frame.midY
-                if towardsTop { app.swipeDown() } else { app.swipeUp() }
+                // A fling can discard the weekly switch just as a tap
+                // resolves. Use overlapping pages for a known row too.
+                scrollFormPage(app, towardsTop: towardsTop)
                 flungDown = !towardsTop
             } else {
                 if let passed = flungDown {
@@ -86,6 +88,7 @@ extension MoneyUpJourneyTests {
         var settled = false
         for _ in 0..<3 where !settled {
             reveal(toggle, in: app, file: file, line: line)
+            guard toggle.exists else { continue }
             if toggle.value as? String == wanted {
                 settled = true
                 break
@@ -96,7 +99,9 @@ extension MoneyUpJourneyTests {
             } else {
                 toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
             }
-            settled = waitUntil(5) { toggle.value as? String == wanted }
+            // Enabling a section inserts rows. Its switch can temporarily
+            // leave the lazy form while iOS preserves the scroll position.
+            settled = waitUntil(5) { toggle.exists && toggle.value as? String == wanted }
         }
         expectTrue(settled,
                    "The switch did not turn \(on ? "on" : "off"): \(toggle)", file: file, line: line)

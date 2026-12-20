@@ -40,10 +40,12 @@ extension QuickLogEntryView {
             Button {
                 Task { await openSavedTransaction(id) }
             } label: {
-                Label("save_review.edit", systemImage: "square.and.pencil")
+                Label("action.edit", systemImage: "square.and.pencil")
                     .font(.subheadline.weight(.semibold))
+                    .fixedSize(horizontal: true, vertical: true)
                     .frame(minHeight: 44)
             }
+            .accessibilityLabel("save_review.edit")
             .disabled(isUndoing || isSaving || openingSavedEntryID != nil)
             .accessibilityIdentifier("log-review-saved")
         }

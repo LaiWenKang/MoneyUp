@@ -45,7 +45,7 @@ extension QuickLogEntryView {
     func savedEntryBanner(entryID lastSavedEntryID: UUID) -> some View {
         // At accessibility sizes the confirmation takes its own line and the
         // actions follow beneath it: in one row the amount was cut to "…".
-        let stacked = dynamicTypeSize.isAccessibilitySize
+        let stacked = dynamicTypeSize >= .xxLarge
         let layout = stacked
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
             : AnyLayout(HStackLayout(spacing: 12))
@@ -76,6 +76,7 @@ extension QuickLogEntryView {
                     }
                     .accessibilityIdentifier("log-undo")
                     .fontWeight(.semibold)
+                    .fixedSize(horizontal: true, vertical: true)
                     .disabled(isUndoing || showsUndoneConfirmation)
                     Button {
                         updateSavedEntry(nil)

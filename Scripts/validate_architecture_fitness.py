@@ -689,7 +689,8 @@ W3_PATH_TYPE_DIGESTS: tuple[tuple[str, str, str, str], ...] = (
     # Re-pinned 2026-12-18: only a fully unlocked post-save banner can show budget feedback or
     # present the existing transaction editor. QuickLogFormPresentation groups form styling
     # and sheet state to bound SwiftUI depth. Typed inputs and assistance are unchanged.
-    ("App/MoneyUp/QuickLogEntryChrome.swift", "extension", "QuickLogEntryView", "8174596d04d653afbca298735e7846b00f4d2d2320cfc349c9aefdbf60d30ff0"),
+    # Re-pinned 2026-12-20: stack saved actions at XXL and keep Undo at its full width on iPhone SE.
+    ("App/MoneyUp/QuickLogEntryChrome.swift", "extension", "QuickLogEntryView", "0f071fe0e9ce1cb83c84a478bc42fe77ea6dd81c558494687136ceecb8b40a38"),
     (
         "App/MoneyUp/QuickLogEntryBody.swift",
         "extension",
