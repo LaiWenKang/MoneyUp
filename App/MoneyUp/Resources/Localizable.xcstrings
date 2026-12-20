@@ -1409,6 +1409,7 @@
     "account.type.other" : {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Other"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"其他"}}}},
     "account.restricted_allowance_detail" : {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Use for real stored benefit value. It remains separate from unrestricted cash and can be governed by an allowance policy."}},"zh-Hans":{"stringUnit":{"state":"translated","value":"用于真实储值福利；其与非受限现金分开，并可由津贴规则管理。"}}}},
     "action.delete" : {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Delete"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"删除"}}}},
+    "action.saving" : {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Saving…"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"正在保存…"}}}},
     "action.save" : {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Save"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"保存"}}}},
     "action.try_again" : {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Try again"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"重试"}}}},
     "assets.accounts" : {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Accounts and cards"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"账户与卡片"}}}},

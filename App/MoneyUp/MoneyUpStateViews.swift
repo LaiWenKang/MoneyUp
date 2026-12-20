@@ -104,12 +104,18 @@ struct MoneyUpStateBadge: View {
 /// label wait a quarter second, so a fast load never flashes them.
 struct MoneyUpLoadingPlaceholder: View {
     let title: LocalizedStringKey
+    var showsTransactionRows = false
+    @Environment(\.moneyUpReduceMotion) private var reduceMotion
     @State private var isVisible = false
 
     var body: some View {
         VStack(spacing: 12) {
-            ProgressView()
-                .controlSize(.large)
+            if showsTransactionRows {
+                MoneyUpTransactionSkeleton()
+            } else {
+                ProgressView()
+                    .controlSize(.large)
+            }
             Text(title)
                 .font(.subheadline)
                 .foregroundStyle(.moneyUpSecondary)
@@ -117,6 +123,10 @@ struct MoneyUpLoadingPlaceholder: View {
         .frame(maxWidth: .infinity)
         .padding(.vertical, 16)
         .opacity(isVisible ? 1 : 0)
+        .animation(
+            MoneyUpMotion.animation(for: .stateChange, reduceMotion: reduceMotion || !showsTransactionRows),
+            value: isVisible
+        )
         .accessibilityElement(children: .combine)
         .task {
             do {
@@ -126,6 +136,30 @@ struct MoneyUpLoadingPlaceholder: View {
                 // Content arrived first.
             }
         }
+    }
+}
+
+/// A hint of the incoming row layout. No invented amounts, merchant names
+/// or endlessly repeating shimmer. Real rows appear immediately when ready.
+private struct MoneyUpTransactionSkeleton: View {
+    var body: some View {
+        VStack(spacing: 18) {
+            ForEach(0..<3) { row in
+                HStack(spacing: 12) {
+                    Circle().frame(width: 36, height: 36)
+                    VStack(alignment: .leading, spacing: 7) {
+                        Capsule().frame(maxWidth: row == 1 ? 84 : 112).frame(height: 10)
+                        Capsule().frame(maxWidth: 58).frame(height: 7)
+                    }
+                    Spacer(minLength: 8)
+                    Capsule().frame(maxWidth: 62).frame(height: 12)
+                }
+            }
+        }
+        .foregroundStyle(.moneyUpSecondary)
+        .opacity(0.18)
+        .accessibilityHidden(true)
+        .allowsHitTesting(false)
     }
 }
 

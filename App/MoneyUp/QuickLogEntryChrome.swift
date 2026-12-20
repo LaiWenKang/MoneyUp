@@ -204,6 +204,56 @@ enum QuickLogSaveBlocker: Equatable {
     }
 }
 
+/// Only a real, ongoing write can show activity. A completed or cancelled
+/// write always restores the normal label, even before the delay task resets.
+enum LogSavePresentation: Equatable {
+    case idle, waiting, progress, stationary
+
+    static func resolve(isSaving: Bool, delayElapsed: Bool, reduceMotion: Bool) -> Self {
+        guard isSaving else { return .idle }
+        guard delayElapsed else { return .waiting }
+        return reduceMotion ? .stationary : .progress
+    }
+}
+
+private struct LogSaveLabel: View {
+    @Environment(\.moneyUpReduceMotion) private var reduceMotion
+    let isSaving: Bool
+    @State private var delayElapsed = false
+
+    var body: some View {
+        let state = LogSavePresentation.resolve(
+            isSaving: isSaving, delayElapsed: delayElapsed, reduceMotion: reduceMotion
+        )
+        // The button keeps the same footprint even at large Dynamic Type.
+        Label("action.save", systemImage: "checkmark.circle.fill")
+            .opacity(state == .progress || state == .stationary ? 0 : 1)
+            .overlay {
+                switch state {
+                case .progress:
+                    ProgressView().controlSize(.regular).tint(.primary).accessibilityHidden(true)
+                case .stationary:
+                    Image(systemName: "hourglass")
+                case .waiting, .idle:
+                    EmptyView()
+                }
+            }
+            .task(id: isSaving) {
+                delayElapsed = false
+                guard isSaving else { return }
+                do {
+                    try await Task.sleep(for: .milliseconds(180))
+                    try Task.checkCancellation()
+                    withAnimation(MoneyUpMotion.animation(for: .press, reduceMotion: reduceMotion)) {
+                        delayElapsed = true
+                    }
+                } catch {
+                    // The save finished or the bar left the screen.
+                }
+            }
+    }
+}
+
 /// Save pinned above the keyboard, with a keyboard-dismiss control beside it
 /// while a field is focused. Shared by Log and the transaction editor so the
 /// primary action sits in the same thumb zone on both. The system keyboard
@@ -212,6 +262,7 @@ enum QuickLogSaveBlocker: Equatable {
 struct LogSaveBar: View {
     let canSave: Bool
     var blocker: QuickLogSaveBlocker?
+    let isSaving: Bool
     let showsKeyboardDismiss: Bool
     let save: () -> Void
     let dismissKeyboard: () -> Void
@@ -221,6 +272,7 @@ struct LogSaveBar: View {
 
     /// Spoken with the dimmed button; empty while Save is available.
     private var blockedValue: Text {
+        if isSaving { return Text("action.saving") }
         guard !canSave, let blocker else { return Text(verbatim: "") }
         return Text(LocalizedStringKey(blocker.messageKey))
     }
@@ -228,13 +280,14 @@ struct LogSaveBar: View {
     var body: some View {
         HStack(spacing: 10) {
             Button(action: save) {
-                Label("action.save", systemImage: "checkmark.circle.fill")
+                LogSaveLabel(isSaving: isSaving)
                     .frame(maxWidth: .infinity)
             }
             .buttonStyle(.borderedProminent)
             .controlSize(.large)
             .tint(.moneyUpAction)
-            .disabled(!canSave)
+            .disabled(!canSave || isSaving)
+            .accessibilityLabel("action.save")
             .accessibilityValue(blockedValue)
             .accessibilityIdentifier(saveIdentifier)
             if showsKeyboardDismiss {

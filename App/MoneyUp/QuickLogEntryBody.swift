@@ -491,6 +491,7 @@ extension QuickLogEntryView {
                 LogSaveBar(
                     canSave: canSave && !isSaving && !isUndoing && !isPreparingEvidence && !isClearingDraft,
                     blocker: saveBlocker,
+                    isSaving: isSaving,
                     showsKeyboardDismiss: focusedField != nil,
                     save: { Task { await attemptSave() } },
                     dismissKeyboard: dismissKeyboard

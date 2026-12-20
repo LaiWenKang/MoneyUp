@@ -710,7 +710,8 @@ W3_PATH_TYPE_DIGESTS: tuple[tuple[str, str, str, str], ...] = (
         # "More details" row (QuickLogEntryDetailsPolicy holds it open over an unfinished or
         # money-changing choice); transfers are unchanged; the prepaid-funding anchor stays outside;
         # same bindings, options and edit marks (account picker shared as sourceAccountPicker).
-        "fa7974bfee966657b7ed72ad527a664094f35891078dd9c0171941a2ae92e804",
+        # Re-pinned 2026-12-20: pass the existing save state to LogSaveBar. Typed input and assistance are unchanged.
+        "bb470acce52ae1d5d117fc5d16220b4d8f43569146209ba5cd15e52ef7ba79b3",
     ),
     (
         "App/MoneyUp/QuickLogEntryReceipt.swift",
