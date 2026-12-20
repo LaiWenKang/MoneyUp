@@ -17,7 +17,7 @@ iPhone 可以在你离开银行 App 后提示记账。此触发器只知道你�
 
 只建一条自动化。转给别人买东西通常属于支出。不要把转给自己的钱记成消费。没留截图时也可在 MoneyUp 里直接填写。没有新增任何自动保存操作。
 
-此分支为部分 DuitNow QR 商家回执增加了本机识别。识别到成功状态、商家标签和唯一一笔明确标注的 RM 或 MYR 金额时，可在同币种的支出表单预填。转账和个人二维码需要核对用途。标签或金额不清楚时手动核实。截图内容不能证明银行已经结算。
+MoneyUp 0.7.6 支持在本机识别部分 DuitNow QR 商家回执。识别到成功状态、商家标签和唯一一笔明确标注的 RM 或 MYR 金额时，可在同币种的支出表单预填。转账和个人二维码需要核对用途。标签或金额不清楚时手动核实。截图内容不能证明银行已经结算。
 
 [Apple · App 触发器](https://support.apple.com/guide/shortcuts/setting-triggers-apde31e9638b/ios) · [Apple · 从菜单中选取](https://support.apple.com/guide/shortcuts/use-the-choose-from-menu-action-apdd7bf369da/ios)
 

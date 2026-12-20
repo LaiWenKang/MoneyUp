@@ -138,6 +138,21 @@ final class AppLocalizationTests: XCTestCase {
         }
     }
 
+    func testVersion076DeclaresBilingualReleaseHighlights() {
+        let topics = ["save", "review", "receipt", "feedback"]
+        XCTAssertEqual(ReleaseNotes.highlights(for: "0.7.6").count, topics.count)
+        for topic in topics {
+            let key = "whats_new.0_7_6.\(topic)"
+            languageDefaults.set(AppLanguagePreference.english.rawValue, forKey: AppLanguagePreference.storageKey)
+            let english = AppLocalization.string(key)
+            XCTAssertNotEqual(english, key)
+            languageDefaults.set(AppLanguagePreference.simplifiedChinese.rawValue, forKey: AppLanguagePreference.storageKey)
+            let chinese = AppLocalization.string(key)
+            XCTAssertNotEqual(chinese, key)
+            XCTAssertNotEqual(chinese, english)
+        }
+    }
+
     func testVersion074DeclaresBilingualReleaseHighlights() {
         XCTAssertEqual(ReleaseNotes.highlights(for: "0.7.4").count, 4)
 
