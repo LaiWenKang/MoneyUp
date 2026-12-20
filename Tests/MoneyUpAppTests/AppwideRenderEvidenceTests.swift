@@ -9,6 +9,24 @@ import XCTest
 
 final class AppwideRenderEvidenceTests: XCTestCase {
     @MainActor
+    func testSlowHistoryAndSaveFeedbackInBothMotionModes() async {
+        for reduced in [false, true] {
+            let content = VStack {
+                MoneyUpLoadingPlaceholder(title: "history.loading", showsTransactionRows: true)
+                LogSaveBar(canSave: false, isSaving: true, showsKeyboardDismiss: false,
+                           save: {}, dismissKeyboard: {})
+                LogSaveBar(canSave: true, isSaving: false, showsKeyboardDismiss: false,
+                           save: {}, dismissKeyboard: {})
+            }
+            .environment(\.moneyUpReduceMotion, reduced)
+            .dynamicTypeSize(reduced ? .accessibility3 : .large)
+            .preferredColorScheme(reduced ? .dark : .light)
+            await capture(content, name: reduced ? "motion-reduced" : "motion-regular",
+                          width: 320, height: 640, language: reduced ? .simplifiedChinese : .english)
+        }
+    }
+
+    @MainActor
     func testCaptureAppStoreScreenshots() async throws {
         let previousPrivacy = UserDefaults.standard.object(forKey: MoneyAmountPrivacy.storageKey)
         UserDefaults.standard.set(false, forKey: MoneyAmountPrivacy.storageKey)

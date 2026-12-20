@@ -145,6 +145,8 @@ extension LabeledContent where Label == Text, Content == Text {
 /// The same one-tap privacy control on every amount-heavy top-level screen.
 /// Its label describes the action while its value announces the current state.
 struct MoneyUpAmountPrivacyButton: View {
+    @Environment(\.moneyUpReduceMotion) private var reduceMotion
+    @State private var blink = false
     @AppStorage(MoneyAmountPrivacy.storageKey)
     private var hidesAmounts = MoneyAmountPrivacy.defaultHidesAmounts
 
@@ -155,6 +157,8 @@ struct MoneyUpAmountPrivacyButton: View {
             withTransaction(transaction) {
                 hidesAmounts.toggle()
             }
+            // Only the tapped eye blinks. Other screens just update the mask.
+            if !reduceMotion { blink.toggle() }
         } label: {
             // An icon-only Label, like every toolbar action beside it, so the
             // toolbar tints it and gives it the standard target and press
@@ -163,7 +167,12 @@ struct MoneyUpAmountPrivacyButton: View {
                 Text(hidesAmounts ? "privacy.show_amounts" : "privacy.hide_amounts")
             } icon: {
                 Image(systemName: hidesAmounts ? "eye.slash" : "eye")
-                    .contentTransition(.symbolEffect(.replace))
+                    .contentTransition(.identity)
+                    .phaseAnimator([CGFloat(1), 0.72, 1.04], trigger: blink) { icon, scale in
+                        icon.scaleEffect(x: 1, y: reduceMotion ? 1 : scale)
+                    } animation: { _ in
+                        MoneyUpMotion.animation(for: .press, reduceMotion: reduceMotion)
+                    }
             }
             .labelStyle(.iconOnly)
         }

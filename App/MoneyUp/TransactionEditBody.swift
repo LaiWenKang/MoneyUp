@@ -309,6 +309,7 @@ extension TransactionEditView {
                 if isEditable {
                     LogSaveBar(
                         canSave: canSave && !isSaving && !isPreparingEvidence,
+                        isSaving: isSaving,
                         showsKeyboardDismiss: focusedField != nil,
                         save: { Task { await save() } },
                         dismissKeyboard: { focusedField = nil },

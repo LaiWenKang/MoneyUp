@@ -204,6 +204,77 @@ enum QuickLogSaveBlocker: Equatable {
     }
 }
 
+/// Only a real, ongoing write can show activity. A completed or cancelled
+/// write always restores the normal label, even before the delay task resets.
+enum LogSavePresentation: Equatable {
+    case idle, waiting, progress, stationary
+
+    static func resolve(isSaving: Bool, delayElapsed: Bool, reduceMotion: Bool) -> Self {
+        guard isSaving else { return .idle }
+        guard delayElapsed else { return .waiting }
+        return reduceMotion ? .stationary : .progress
+    }
+}
+
+private struct LogSaveButton: View {
+    @Environment(\.moneyUpReduceMotion) private var reduceMotion
+    let isSaving: Bool
+    let canSave: Bool
+    let save: () -> Void
+    @State private var delayElapsed = false
+
+    var body: some View {
+        let state = LogSavePresentation.resolve(
+            isSaving: isSaving, delayElapsed: delayElapsed, reduceMotion: reduceMotion
+        )
+        Button(action: save) {
+            // Reserve the original height, even at large Dynamic Type.
+            Label("action.save", systemImage: "checkmark.circle.fill")
+                .opacity(state == .progress || state == .stationary ? 0 : 1)
+                .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.borderedProminent)
+        .controlSize(.large)
+        .tint(.moneyUpAction)
+        .disabled(!canSave || isSaving)
+        .accessibilityLabel("action.save")
+        // The disabled button style would also dim the status glyph.
+        // Keep it legible while leaving the button as the only control.
+        .overlay {
+            indicator(state)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
+        .task(id: isSaving) {
+            delayElapsed = false
+            guard isSaving else { return }
+            do {
+                try await Task.sleep(for: .milliseconds(180))
+                try Task.checkCancellation()
+                withAnimation(MoneyUpMotion.animation(for: .press, reduceMotion: reduceMotion)) {
+                    delayElapsed = true
+                }
+            } catch {
+                // The save finished or the bar left the screen.
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func indicator(_ state: LogSavePresentation) -> some View {
+        switch state {
+        case .progress:
+            ProgressView().controlSize(.regular).tint(.primary)
+        case .stationary:
+            Image(systemName: "hourglass")
+                .font(.body.weight(.semibold))
+                .foregroundStyle(.primary)
+        case .waiting, .idle:
+            EmptyView()
+        }
+    }
+}
+
 /// Save pinned above the keyboard, with a keyboard-dismiss control beside it
 /// while a field is focused. Shared by Log and the transaction editor so the
 /// primary action sits in the same thumb zone on both. The system keyboard
@@ -212,6 +283,7 @@ enum QuickLogSaveBlocker: Equatable {
 struct LogSaveBar: View {
     let canSave: Bool
     var blocker: QuickLogSaveBlocker?
+    let isSaving: Bool
     let showsKeyboardDismiss: Bool
     let save: () -> Void
     let dismissKeyboard: () -> Void
@@ -221,22 +293,16 @@ struct LogSaveBar: View {
 
     /// Spoken with the dimmed button; empty while Save is available.
     private var blockedValue: Text {
+        if isSaving { return Text("action.saving") }
         guard !canSave, let blocker else { return Text(verbatim: "") }
         return Text(LocalizedStringKey(blocker.messageKey))
     }
 
     var body: some View {
         HStack(spacing: 10) {
-            Button(action: save) {
-                Label("action.save", systemImage: "checkmark.circle.fill")
-                    .frame(maxWidth: .infinity)
-            }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.large)
-            .tint(.moneyUpAction)
-            .disabled(!canSave)
-            .accessibilityValue(blockedValue)
-            .accessibilityIdentifier(saveIdentifier)
+            LogSaveButton(isSaving: isSaving, canSave: canSave, save: save)
+                .accessibilityValue(blockedValue)
+                .accessibilityIdentifier(saveIdentifier)
             if showsKeyboardDismiss {
                 Button(action: dismissKeyboard) {
                     Image(systemName: "keyboard.chevron.compact.down")
