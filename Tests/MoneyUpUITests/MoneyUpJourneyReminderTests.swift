@@ -46,7 +46,17 @@ extension MoneyUpJourneyTests {
     /// then far up, then far down.
     func reveal(_ element: XCUIElement, in app: XCUIApplication,
                 file: StaticString = #filePath, line: UInt = #line) {
-        func inView() -> Bool { element.exists && element.isHittable }
+        // A tall switch's label can be hittable while its knob is under
+        // the tab bar. Tapping there can navigate away from Reminders.
+        let tabBar = app.tabBars.firstMatch
+        let bottom = tabBar.exists ? tabBar.frame.minY - 8 : app.frame.maxY - 8
+        let nav = app.navigationBars.firstMatch
+        let top = nav.exists ? nav.frame.maxY + 8 : app.frame.minY + 8
+        func inView() -> Bool {
+            guard element.exists && element.isHittable else { return false }
+            if element.elementType != .switch { return true }
+            return element.frame.midY > top && element.frame.midY < bottom
+        }
         var sweeps: [(towardsTop: Bool, pages: Int)] = [(false, 6), (true, 12), (false, 12)]
         var sweep = 0
         var pagesInSweep = 0
@@ -165,11 +175,11 @@ extension MoneyUpJourneyTests {
         from.press(forDuration: 0.1, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.4)
     }
 
-    /// Moves the form about seven tenths of a screen and stops dead, faster
+    /// Moves the form about half a screen and stops dead, faster
     /// than `scrollFormPage`, for looking for a row rather than auditing it.
     private func searchFormPage(_ app: XCUIApplication, towardsTop: Bool) {
-        let high = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.85))
-        let low = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.15))
+        let high = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.76))
+        let low = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.22))
         let (from, to) = towardsTop ? (low, high) : (high, low)
         from.press(forDuration: 0.05, thenDragTo: to, withVelocity: .default, thenHoldForDuration: 0.3)
     }

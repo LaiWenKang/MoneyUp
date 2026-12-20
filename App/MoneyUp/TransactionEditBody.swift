@@ -373,10 +373,11 @@ extension TransactionEditView {
             }
             .onChange(of: focusedField) { _, field in
                 guard let field else { return }
+                let target = field.scrollTarget(separateSplitMemo: dynamicTypeSize.isAccessibilitySize)
                 // Log's anchor: the upper third stays clear of every keypad
                 // and the Done bar riding it; the centre does not.
                 withAnimation(MoneyUpMotion.animation(for: .stateChange, reduceMotion: reduceMotion)) {
-                    scrollProxy.scrollTo(field.scrollTarget, anchor: QuickLogFocusScrollPolicy.anchor)
+                    scrollProxy.scrollTo(target, anchor: QuickLogFocusScrollPolicy.anchor)
                 }
                 Task { @MainActor in
                     try? await Task.sleep(
@@ -384,7 +385,7 @@ extension TransactionEditView {
                     )
                     guard focusedField == field else { return }
                     withAnimation(MoneyUpMotion.animation(for: .stateChange, reduceMotion: reduceMotion)) {
-                        scrollProxy.scrollTo(field.scrollTarget, anchor: QuickLogFocusScrollPolicy.anchor)
+                        scrollProxy.scrollTo(target, anchor: QuickLogFocusScrollPolicy.anchor)
                     }
                 }
             }

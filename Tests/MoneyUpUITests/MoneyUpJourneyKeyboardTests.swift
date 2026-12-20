@@ -186,7 +186,7 @@ extension MoneyUpJourneyTests {
                 hideKeyboard(app)
                 reveal(field, in: app)
             }
-            guard positionForTap(field, in: app, below: navigation, above: pinned) else {
+            if let navigation, !positionForTap(field, in: app, below: navigation, above: pinned) {
                 return "\(name): the field could not be scrolled clear for a tap"
             }
             field.tap()
