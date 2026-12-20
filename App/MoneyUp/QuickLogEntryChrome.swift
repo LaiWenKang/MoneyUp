@@ -216,41 +216,62 @@ enum LogSavePresentation: Equatable {
     }
 }
 
-private struct LogSaveLabel: View {
+private struct LogSaveButton: View {
     @Environment(\.moneyUpReduceMotion) private var reduceMotion
     let isSaving: Bool
+    let canSave: Bool
+    let save: () -> Void
     @State private var delayElapsed = false
 
     var body: some View {
         let state = LogSavePresentation.resolve(
             isSaving: isSaving, delayElapsed: delayElapsed, reduceMotion: reduceMotion
         )
-        // The button keeps the same footprint even at large Dynamic Type.
-        Label("action.save", systemImage: "checkmark.circle.fill")
-            .opacity(state == .progress || state == .stationary ? 0 : 1)
-            .overlay {
-                switch state {
-                case .progress:
-                    ProgressView().controlSize(.regular).tint(.primary).accessibilityHidden(true)
-                case .stationary:
-                    Image(systemName: "hourglass")
-                case .waiting, .idle:
-                    EmptyView()
+        Button(action: save) {
+            // Reserve the original height, even at large Dynamic Type.
+            Label("action.save", systemImage: "checkmark.circle.fill")
+                .opacity(state == .progress || state == .stationary ? 0 : 1)
+                .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.borderedProminent)
+        .controlSize(.large)
+        .tint(.moneyUpAction)
+        .disabled(!canSave || isSaving)
+        .accessibilityLabel("action.save")
+        // The disabled button style would also dim the status glyph.
+        // Keep it legible while leaving the button as the only control.
+        .overlay {
+            indicator(state)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
+        .task(id: isSaving) {
+            delayElapsed = false
+            guard isSaving else { return }
+            do {
+                try await Task.sleep(for: .milliseconds(180))
+                try Task.checkCancellation()
+                withAnimation(MoneyUpMotion.animation(for: .press, reduceMotion: reduceMotion)) {
+                    delayElapsed = true
                 }
+            } catch {
+                // The save finished or the bar left the screen.
             }
-            .task(id: isSaving) {
-                delayElapsed = false
-                guard isSaving else { return }
-                do {
-                    try await Task.sleep(for: .milliseconds(180))
-                    try Task.checkCancellation()
-                    withAnimation(MoneyUpMotion.animation(for: .press, reduceMotion: reduceMotion)) {
-                        delayElapsed = true
-                    }
-                } catch {
-                    // The save finished or the bar left the screen.
-                }
-            }
+        }
+    }
+
+    @ViewBuilder
+    private func indicator(_ state: LogSavePresentation) -> some View {
+        switch state {
+        case .progress:
+            ProgressView().controlSize(.regular).tint(.primary)
+        case .stationary:
+            Image(systemName: "hourglass")
+                .font(.body.weight(.semibold))
+                .foregroundStyle(.primary)
+        case .waiting, .idle:
+            EmptyView()
+        }
     }
 }
 
@@ -279,17 +300,9 @@ struct LogSaveBar: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            Button(action: save) {
-                LogSaveLabel(isSaving: isSaving)
-                    .frame(maxWidth: .infinity)
-            }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.large)
-            .tint(.moneyUpAction)
-            .disabled(!canSave || isSaving)
-            .accessibilityLabel("action.save")
-            .accessibilityValue(blockedValue)
-            .accessibilityIdentifier(saveIdentifier)
+            LogSaveButton(isSaving: isSaving, canSave: canSave, save: save)
+                .accessibilityValue(blockedValue)
+                .accessibilityIdentifier(saveIdentifier)
             if showsKeyboardDismiss {
                 Button(action: dismissKeyboard) {
                     Image(systemName: "keyboard.chevron.compact.down")
