@@ -906,7 +906,7 @@ struct QuickLogReceiptActions: View {
     var body: some View {
         HStack(spacing: 0) {
             if ReceiptDocumentCamera.isAvailable {
-                Button(action: scanPaper) { glyph("camera") }
+                Button(action: scanPaper) { MagneticCameraGlyph() }
                     .buttonStyle(.borderless)
                     .accessibilityLabel("quick_log.receipt.scan_paper")
                     .accessibilityHint("quick_log.receipt.scan_hint")

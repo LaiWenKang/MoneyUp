@@ -238,6 +238,7 @@ extension QuickLogEntryView {
                 refreshUserActionTimeContext()
                 restoreDraftIfAvailable()
                 selectDefaults()
+                if !hasRestoredDraft { applyBankEntryIfNeeded() }
                 hasRestoredDraft = true
                 refreshUntouchedOccurrenceDate()
                 handleRequestedLaunch()

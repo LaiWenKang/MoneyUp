@@ -298,6 +298,8 @@ COMPILED_REFERENCE_INVENTORY = {
     # Reviewed 2026-10-06: spoken words live only in this in-memory holder and
     # are read back by the Log screen for the request that brought them.
     r"\bQuickLogTextPrefill\b": {
+        # Reads only the upper bound to reject possibly truncated bank input.
+        "App/MoneyUp/BankEntry.swift": 1,
         "App/MoneyUp/LogWithWordsIntent.swift": 2,
         "App/MoneyUp/QuickLogEntryBody.swift": 3,
         "App/MoneyUp/QuickLogEntryDraft.swift": 3,

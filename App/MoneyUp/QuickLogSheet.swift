@@ -400,6 +400,7 @@ struct QuickLogEntryView: View {
         let draft: QuickLogDraft
     }
 
+    @Environment(\.bankEntrySeed) var bankEntrySeed
     @Environment(\.dismiss) var dismiss
     @Environment(\.moneyUpReduceMotion) var accessibilityReduceMotion
     @Environment(\.accessibilityVoiceOverEnabled) var isVoiceOverEnabled

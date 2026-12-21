@@ -299,6 +299,7 @@ struct HistoryView: View {
     @AppStorage(MoneyAmountPrivacy.storageKey)
     private var hidesAmounts = MoneyAmountPrivacy.defaultHidesAmounts
     @State private var searchText = ""
+    @State private var searchExpanded = false
     @State private var appliedSearchText = ""
     @State private var filters: HistoryFilterDraft
     @State private var showingFilters = false
@@ -653,7 +654,12 @@ struct HistoryView: View {
             .background { MoneyUpBackdrop() }
             .navigationTitle(title ?? AppLocalization.string("tab.history"))
             .moneyUpNavigationSurface()
-            .searchable(text: $searchText, placement: .navigationBarDrawer(displayMode: .always), prompt: "history.search")
+            .searchable(
+                text: $searchText,
+                isPresented: $searchExpanded,
+                placement: .navigationBarDrawer(displayMode: .always),
+                prompt: "history.search"
+            )
             .onAppear {
                 let snapshot = reportingSnapshot
                 if !didInitializeReportingDates {

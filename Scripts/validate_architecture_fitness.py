@@ -672,7 +672,8 @@ W3_PATH_TYPE_DIGESTS: tuple[tuple[str, str, str, str], ...] = (
     # Re-pinned 2026-10-06: Smart Entry opened by Siri collects the words held for its own request
     # (in memory only), fills the field, and reads them, again if opening the book replaced the draft
     # mid-read; saving stays the person's tap.
-    ("App/MoneyUp/QuickLogEntryDraft.swift", "extension", "QuickLogEntryView", "c7a31d9dd4ad6be6889faff0bc675f37bc095049ca667760691c64902b738243"),
+    # Re-pinned 2026-12-21: Explicit BANK input uses the receipt gate and never reaches free text.
+    ("App/MoneyUp/QuickLogEntryDraft.swift", "extension", "QuickLogEntryView", "f98a4cff577aaf28fd2afb8fd6e8d636987862e3ce683e8fac060a48cf300173"),
     ('App/MoneyUp/QuickLogBatch.swift', 'enum', 'QuickLogBatchPreparation', 'b4a392813f96d592dce88fdc532816501d7ea991f59b791595e02fb7538e0273'),
     ('Sources/MoneyUpCore/SmartEntryBatchText.swift', 'enum', 'SmartEntryBatchText', '1efd0ca7104e651a464478fd2e28c491af109ce94d48b2c7d9d035f0416047f9'),
     ('App/MoneyUp/QuickLogSmartFill.swift', 'struct', 'QuickLogSmartFill', '3c98e0dc2f72aae58ef9626c1953a3239b930ad5fb465a45c8ba2e8f08ddd998'),
@@ -712,7 +713,8 @@ W3_PATH_TYPE_DIGESTS: tuple[tuple[str, str, str, str], ...] = (
         # money-changing choice); transfers are unchanged; the prepaid-funding anchor stays outside;
         # same bindings, options and edit marks (account picker shared as sourceAccountPicker).
         # Re-pinned 2026-12-20: pass the existing save state to LogSaveBar. Typed input and assistance are unchanged.
-        "bb470acce52ae1d5d117fc5d16220b4d8f43569146209ba5cd15e52ef7ba79b3",
+    # Re-pinned 2026-12-21: A new, dismissible statement sheet applies a reviewed row once after defaults.
+        "a284d4692738ad39f8fb8ebcc2656bfea7463eb51fd90f6e88a3e1e7cf4dc4b0",
     ),
     (
         "App/MoneyUp/QuickLogEntryReceipt.swift",
@@ -721,7 +723,8 @@ W3_PATH_TYPE_DIGESTS: tuple[tuple[str, str, str, str], ...] = (
         # Re-pinned 2026-09-30: receipts come from a photo, the document camera or a chosen file; a PDF is
         # read from its own text and kept as chosen.
         # Re-pinned 2026-12-18: Bank reviews outside the compatible expense path leave the draft untouched.
-        "d9104ccc5bde85838c85e369a46c6970835f00720238778e1ab6c9af944c4725",
+    # Re-pinned 2026-12-21: Bank shortcut results use receipt review without retaining a source image.
+        "05a3d784f3fd754e44aee688ca064b5d441b28a178299ab12100e4d79dcc27a6",
     ),
     (
         W3_REVIEWED_ENTRY_ASSISTANCE_PATH,

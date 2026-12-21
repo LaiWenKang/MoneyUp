@@ -161,6 +161,10 @@ final class AppwideRenderEvidenceTests: XCTestCase {
         ]
         model.state = .ready
         XCTAssertTrue(model.canReviewSpending)
+        await capture(NavigationStack { BankStatementView() }
+            .environment(model).preferredColorScheme(.light), name: "bank-statement", language: .simplifiedChinese)
+        await capture(NavigationStack { MonthReviewView(snapshot: snapshot) }
+            .environment(model).preferredColorScheme(.dark), name: "month-review", width: 320)
         await capture(NavigationStack { SpendingReviewView() }
             .environment(model).environment(\.appReportingSnapshot, snapshot)
             .preferredColorScheme(.light), name: "spending-review", language: .simplifiedChinese)

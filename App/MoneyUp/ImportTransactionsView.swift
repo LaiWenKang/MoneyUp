@@ -38,6 +38,13 @@ struct ImportTransactionsView: View {
     var body: some View {
         Form {
             Section {
+                if model.canReviewSpending {
+                    NavigationLink {
+                        BankStatementView()
+                    } label: {
+                        Label("banks.title", systemImage: "doc.text.magnifyingglass")
+                    }
+                }
                 Button {
                     isChoosingFile = true
                 } label: {

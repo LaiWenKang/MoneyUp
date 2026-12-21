@@ -15,11 +15,13 @@ enum ReceiptSource {
     case photo(PhotosPickerItem)
     case scanned(Data)
     case file(URL)
+    case bankText(String)
 
     func loadData() async throws -> Data? {
         switch self {
         case let .photo(item): try await item.loadTransferable(type: Data.self)
         case let .scanned(data): data
+        case .bankText: nil
         case let .file(url): try await Self.fileData(at: url)
         }
     }
@@ -84,6 +86,14 @@ extension QuickLogEntryView {
 
         do {
             try Task.checkCancellation()
+            if case let .bankText(words) = source {
+                if let parsed = BankShortcut.read(words, now: model.currentDateForUserAction(), calendar: captureCalendar) {
+                    _ = applyReceipt(parsed)
+                } else {
+                    smartMessage = AppLocalization.string("banks.unreadable")
+                }
+                return
+            }
             guard let data = try await source.loadData() else {
                 throw ReceiptScannerError.unreadable
             }

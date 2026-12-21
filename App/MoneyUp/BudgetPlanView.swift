@@ -171,7 +171,7 @@ struct BudgetPlanView: View {
                     limit: summary.limit, spent: summary.spent, remaining: summary.remaining,
                     elapsed: isCurrentMonth ? sharedSnapshot?.monthElapsed ?? 0 : isClosed ? 1 : 0
                 )
-                .listRowBackground(MoneyUpHeroSurface())
+                .listRowBackground(BudgetMotionSurface())
                 if !summary.unbudgetedSpent.isZero {
                     LabeledContent("budget.unbudgeted_spending", maskingAmounts: formattedMoney(summary.unbudgetedSpent))
                 }

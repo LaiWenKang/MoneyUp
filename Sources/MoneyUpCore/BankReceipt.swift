@@ -15,7 +15,7 @@ enum BankReceipt {
     private static let transferMarkers = [
         "transfer successful", "transfer unsuccessful", "transfer failed", "transfer pending",
         "transfer amount", "transfer completed", "transfer to", "transferred to", "transfer receipt",
-        "funds transfer", "fund transfer", "bank transfer", "instant transfer", "interbank giro",
+        "fast transfer", "bank payment", "funds transfer", "fund transfer", "bank transfer", "instant transfer", "interbank giro",
         "pindahan dana", "pindahan wang", "resit pindahan", "转账回执", "轉帳收據",
         "pindahan berjaya", "pemindahan berjaya", "jumlah pindahan", "amaun pindahan",
         "转账成功", "转账金额", "转账失败", "轉帳成功", "轉帳金額", "轉帳失敗"
@@ -51,9 +51,10 @@ enum BankReceipt {
         let lines = input.lines
         let text = lines.joined(separator: " ").lowercased()
         let duitNow = text.contains("duitnow") || text.contains("duit now")
+        let singapore = Parser.containsAny(["paynow", "pay now qr", "sgqr", "sg qr", "fast transfer"], in: text)
         let transfer = Parser.containsAny(transferMarkers, in: text)
             || lines.contains { ["transfer", "pindahan", "pemindahan", "转账", "轉帳"].contains($0.lowercased()) }
-        guard duitNow || transfer else { return nil }
+        guard duitNow || singapore || transfer else { return nil }
         // A payment method footer alone does not turn a normal till receipt into a bank transfer.
         if !transfer, !lines.contains(where: isSuccess), !Parser.containsAny(stopMarkers, in: text),
            Parser.containsAny(["tax invoice", "sales receipt", "subtotal", "sub total"], in: text) {
@@ -65,13 +66,15 @@ enum BankReceipt {
               lines.contains(where: isSuccess), (confidence ?? 1) >= 0.5 else {
             return unavailable(.unconfirmed, currency: currency)
         }
-        guard let myr = currency.identifiedCurrency, myr.value == "MYR", !currency.hasAmbiguousSymbol,
-              let amount = amountCandidate(lines, currency: myr, confidence: confidence) else {
+        guard let code = currency.identifiedCurrency, ["SGD", "MYR"].contains(code.value),
+              (!duitNow || code.value == "MYR"), (!singapore || code.value == "SGD"),
+              !currency.hasAmbiguousSymbol,
+              let amount = amountCandidate(lines, currency: code, confidence: confidence) else {
             return unavailable(.unclearAmount, currency: currency)
         }
-        let isQR = text.contains("duitnow qr") || text.contains("duit now qr")
+        let merchantRail = (duitNow && text.contains("qr")) || singapore
         let transferLanguage = Parser.containsAny(["transfer", "pindahan", "pemindahan", "转账", "轉帳"], in: text)
-        let merchant = isQR && !transfer && !transferLanguage
+        let merchant = merchantRail && !transfer && !transferLanguage
             ? merchantCandidate(lines, confidence: confidence) : nil
         let dates = Parser.rankedDates(in: lines, now: now, calendar: calendar, prefersDayFirst: prefersDayFirst)
             .filter { $0.evidence.contains(.transactionDateLabel) }
@@ -106,7 +109,7 @@ enum BankReceipt {
         let status = line.lowercased()
             .replacingOccurrences(of: #"^(?:(?:transaction |payment )?status|交易状态|交易狀態)\s*[:：]?\s*"#,
                                   with: "", options: .regularExpression)
-            .replacingOccurrences(of: #"^duit\s?now(?: qr)?\s+"#, with: "", options: .regularExpression)
+            .replacingOccurrences(of: #"^(?:duit\s?now|pay\s?now|sg\s?qr|fast)(?: qr)?\s+"#, with: "", options: .regularExpression)
             .trimmingCharacters(in: CharacterSet(charactersIn: ".!！✓✔ "))
         return completed.contains(status)
     }
@@ -135,7 +138,7 @@ enum BankReceipt {
     ) -> ReceiptCandidate<Decimal>? {
         let values = fields(lines, labels: amountLabels)
         guard values.count == 1, let value = values.first,
-              value.range(of: #"(?i)^(?:RM|MYR)\s*(?:[0-9]{1,3}(?:,[0-9]{3}){1,3}|[0-9]{1,12})\.[0-9]{2}$"#,
+              value.range(of: #"(?i)^(?:RM|MYR|SGD|S\$)\s*(?:[0-9]{1,3}(?:,[0-9]{3}){1,3}|[0-9]{1,12})\.[0-9]{2}$"#,
                           options: .regularExpression) != nil else { return nil }
         let tokens = Parser.moneyTokens(in: value, locale: Locale(identifier: "en_MY"), currency: currency)
         guard tokens.count == 1, let token = tokens.first, token.value > 0, !token.requiresReview else { return nil }
@@ -149,7 +152,7 @@ enum BankReceipt {
         let values = fields(lines, labels: merchantLabels)
         guard values.count == 1, let name = values.first, (2...64).contains(name.count),
               name.filter(\.isLetter).count >= 2,
-              name.range(of: #"(?:[0-9][\s-]*){3}|[@*:：/]|(?i:\b(?:account|reference|otp|tac|balance|phone|status|id|duitnow)\b)"#,
+              name.range(of: #"(?:[0-9][\s-]*){3}|[@*:：/]|(?i:\b(?:account|reference|otp|tac|balance|phone|status|id|duitnow|paynow|uen)\b)"#,
                          options: .regularExpression) == nil,
               !isSuccess(name), !Parser.containsAny(amountLabels, in: name.lowercased()) else { return nil }
         return Parser.candidate(
