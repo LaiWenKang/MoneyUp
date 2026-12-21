@@ -412,6 +412,15 @@ extension MoneyUpJourneyTests {
         let addTime = app.staticTexts["Add another time"]
         expectTrue(addTime.exists && addTime.frame.height > 90,
                    "Add another time is cut to one line at AX5: \(addTime.exists ? "\(addTime.frame)" : "missing")")
+        // At AX5 on an SE the form spans fourteen screens. We just visited
+        // Add another time, so the first audit stop is above us. Return in
+        // overlapping pages until that row loads, then let reveal check its
+        // actual hit target and the audit measure every stop as usual.
+        let bills = app.switches["settings-reminders-bills"]
+        for _ in 0..<28 {
+            if bills.exists { break }
+            searchFormPage(app, towardsTop: true)
+        }
         let cutOff = try checkReminderStops(app, [.textClipped], screen: "Reminders AX5", stops: [
             "settings-reminders-bills", "settings-reminders-lead-2", "settings-reminders-remove-time-1",
             "settings-reminders-weekday-4", "settings-reminders-weekly-day", "settings-reminders-snooze",
