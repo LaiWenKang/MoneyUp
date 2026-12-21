@@ -135,10 +135,18 @@ extension MoneyUpJourneyTests {
         let split = app.switches[labels.split].firstMatch
         reveal(split, in: app)
         guard split.exists else { return ["\(variant): the split switch is missing"] }
-        split.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
-        // Save rides the keyboard at the bottom (0.7.5): a field under it is covered too.
+        // A partially visible switch is hittable even when its center is
+        // behind Save. A coordinate tap there would save and close the editor.
         let save = app.buttons["transaction-edit-save"]
-        expectTrue(save.waitForExistence(timeout: timeout), "\(variant): the editor's bottom Save bar is missing")
+        guard save.waitForExistence(timeout: timeout) else { return ["\(variant): the editor's bottom Save bar is missing"] }
+        guard positionForTap(split, in: app, below: editor, above: save) else {
+            return ["\(variant): the split switch could not be scrolled clear of Save"]
+        }
+        split.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+        guard waitUntil(5, { split.exists && split.value as? String == "1" }) else {
+            return ["\(variant): the split switch did not turn on"]
+        }
+        expectTrue(save.exists, "\(variant): the editor's bottom Save bar is missing after splitting")
         var problems: [String] = []
         for label in [labels.splitAmount, labels.splitNote, labels.payee, labels.note] {
             if let problem = coverage(of: textInput(label, in: app), named: "\(variant)-\(label)", in: app,
@@ -178,6 +186,9 @@ extension MoneyUpJourneyTests {
                 hideKeyboard(app)
                 reveal(field, in: app)
             }
+            if let navigation, !positionForTap(field, in: app, below: navigation, above: pinned) {
+                return "\(name): the field could not be scrolled clear for a tap"
+            }
             field.tap()
             let wait = XCTNSPredicateExpectation(predicate: focused, object: field)
             hasFocus = XCTWaiter().wait(for: [wait], timeout: 3) == .completed
@@ -206,6 +217,26 @@ extension MoneyUpJourneyTests {
             return "\(name): field y \(Int(frame.minY))–\(Int(frame.maxY)), clear area y \(Int(ceiling))–\(Int(top))"
         }
         return nil
+    }
+
+    /// Only scroll before tapping. The post-focus check still measures
+    /// what the editor itself does when the keyboard arrives.
+    private func positionForTap(_ target: XCUIElement, in app: XCUIApplication,
+                                below navigation: XCUIElement?, above pinned: XCUIElement?) -> Bool {
+        let window = app.windows.firstMatch
+        for _ in 0..<5 {
+            guard target.exists else { return false }
+            let top = (navigation?.frame.maxY ?? window.frame.minY) + 12
+            let bottom = (pinned.flatMap { $0.exists ? $0.frame.minY : nil } ?? window.frame.maxY) - 20
+            let frame = target.frame
+            if target.isHittable, frame.midY > top, frame.midY < bottom,
+               frame.minY >= top - 12, frame.maxY <= bottom + 12 { return true }
+            let towardStart = frame.midY < (top + bottom) / 2
+            let from = window.coordinate(withNormalizedOffset: CGVector(dx: 0.48, dy: towardStart ? 0.33 : 0.60))
+            let to = window.coordinate(withNormalizedOffset: CGVector(dx: 0.48, dy: towardStart ? 0.60 : 0.33))
+            from.press(forDuration: 0.05, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.25)
+        }
+        return false
     }
 
     /// A lazy form only holds rows near the screen, and every field checked

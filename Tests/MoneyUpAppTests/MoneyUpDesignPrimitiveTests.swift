@@ -87,6 +87,22 @@ final class MoneyUpDesignPrimitiveTests: XCTestCase {
         XCTAssertGreaterThan(opacity, 0.9)
     }
 
+    func testSaveActivityFollowsWriteAndHonorsMotionPreference() {
+        for reduced in [false, true] {
+            for elapsed in [false, true] {
+                XCTAssertEqual(LogSavePresentation.resolve(
+                    isSaving: false, delayElapsed: elapsed, reduceMotion: reduced
+                ), .idle)
+            }
+            XCTAssertEqual(LogSavePresentation.resolve(
+                isSaving: true, delayElapsed: false, reduceMotion: reduced
+            ), .waiting)
+            XCTAssertEqual(LogSavePresentation.resolve(
+                isSaving: true, delayElapsed: true, reduceMotion: reduced
+            ), reduced ? .stationary : .progress)
+        }
+    }
+
     func testReduceMotionRemovesMoneyUpOwnedMotion() {
         XCTAssertEqual(
             MoneyUpMotion.policy(for: .confirmation, reduceMotion: false),

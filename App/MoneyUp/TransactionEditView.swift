@@ -103,10 +103,10 @@ struct TransactionEditView: View {
         case splitAmount(UUID)
         case splitMemo(UUID)
 
-        /// The row a focused field scrolls to. A Form resolves `scrollTo` by
-        /// row, so a split line's amount and note both go to that line's row.
-        var scrollTarget: Self {
-            if case let .splitMemo(lineID) = self { return .splitAmount(lineID) }
+        /// Accessibility-size split notes occupy their own Form row.
+        /// At standard sizes the amount and memo share a single row.
+        func scrollTarget(separateSplitMemo: Bool) -> Self {
+            if !separateSplitMemo, case let .splitMemo(lineID) = self { return .splitAmount(lineID) }
             return self
         }
     }
@@ -297,6 +297,30 @@ struct TransactionEditView: View {
         model.receiptAttachmentMetadata.filter { $0.entryID == entry.id }
     }
 
+    private func splitMemoField(lineID: UUID, index: Int) -> some View {
+        TextField(
+            "quick_log.split_memo",
+            text: Binding(
+                get: {
+                    splitLines.first(where: { $0.id == lineID })?.memo ?? ""
+                },
+                set: { value in
+                    updateSplitLine(lineID) { $0.memo = value }
+                }
+            )
+        )
+        .font(.caption)
+        .focused($focusedField, equals: .splitMemo(lineID))
+        .accessibilityLabel(
+            Text(
+                String(
+                    format: AppLocalization.string("quick_log.split_memo_numbered"),
+                    index + 1
+                )
+            )
+        )
+    }
+
     @ViewBuilder
     var splitEditor: some View {
         Menu {
@@ -420,31 +444,20 @@ struct TransactionEditView: View {
                     MoneyUpFieldError(message: lineValidationMessage)
                 }
 
-                TextField(
-                    "quick_log.split_memo",
-                    text: Binding(
-                        get: {
-                            splitLines.first(where: { $0.id == lineID })?.memo ?? ""
-                        },
-                        set: { value in
-                            updateSplitLine(lineID) { $0.memo = value }
-                        }
-                    )
-                )
-                .font(.caption)
-                .focused($focusedField, equals: .splitMemo(lineID))
-                .accessibilityLabel(
-                    Text(
-                        String(
-                            format: AppLocalization.string("quick_log.split_memo_numbered"),
-                            index + 1
-                        )
-                    )
-                )
+                if !dynamicTypeSize.isAccessibilitySize {
+                    splitMemoField(lineID: lineID, index: index)
+                }
             }
             .padding(.vertical, 4)
-            // The row carries the scroll id for both its amount and note.
             .id(FieldFocus.splitAmount(lineID))
+
+            // On a short phone the category, amount and note together can
+            // exceed the space between the navigation bar and Save. Give
+            // the note a real row so focus can scroll to the note itself.
+            if dynamicTypeSize.isAccessibilitySize {
+                splitMemoField(lineID: lineID, index: index)
+                    .id(FieldFocus.splitMemo(lineID))
+            }
         }
 
         Button {

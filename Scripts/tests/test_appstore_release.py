@@ -15,7 +15,7 @@ from appstore_support import prepare_support, verify_price
 from appstore_previews import movie
 from appstore_media_inspection import inspect_media
 
-ROOT = Path(__file__).resolve().parents[2] / "docs/app-store/0.7.5"
+ROOT = Path(__file__).resolve().parents[2] / "docs/app-store/0.7.6"
 
 
 class AppStoreReleaseTests(unittest.TestCase):
@@ -82,7 +82,8 @@ class AppStoreReleaseTests(unittest.TestCase):
             self.assertTrue(client.all.call_args.args[0].startswith("/v2/inAppPurchases/product/pricePoints?"))
             self.assertEqual(client.request.call_count, 2)
 
-    def test_release_type_is_limited_to_reviewed_values_and_manual_is_pinned_for_0_7_5(self):
+    def test_release_type_is_limited_to_reviewed_values_and_manual_is_pinned_for_0_7_6(self):
+        self.assertEqual(self.config["version"], "0.7.6")
         self.assertEqual(self.config["releaseType"], "MANUAL")
         for value in ["AFTER_APPROVAL", "MANUAL"]:
             config = copy.deepcopy(self.config)
@@ -210,7 +211,7 @@ class AppStoreReleaseTests(unittest.TestCase):
         self.assertTrue(sync_screenshots(client, "locale", [(Path("a.png"), b"abc")], verify_only=True)["processed"])
         client.request.assert_not_called()
 
-    def test_0_7_5_reuses_reviewed_0_7_4_media_without_local_binaries(self):
+    def test_0_7_6_reuses_reviewed_0_7_4_media_without_local_binaries(self):
         self.assertEqual(self.config["mediaVersion"], "0.7.4")
         self.assertEqual(sorted(p.name for p in ROOT.iterdir()), ["release.json"])
         media_root = resolve_media_root(self.config, ROOT)

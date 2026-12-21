@@ -37,6 +37,9 @@ enum AppVersion {
 enum ReleaseNotes {
     static func highlights(for version: String = AppVersion.marketing) -> [LocalizedStringKey] {
         switch version {
+        case "0.7.6":
+            ["whats_new.0_7_6.save", "whats_new.0_7_6.review",
+             "whats_new.0_7_6.receipt", "whats_new.0_7_6.feedback"]
         case "0.7.4":
             version074Highlights
         case "0.7.3":

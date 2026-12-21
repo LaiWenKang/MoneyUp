@@ -210,6 +210,7 @@ final class MoneyUpJourneyTests: XCTestCase {
         app.buttons["log-save"].tap()
         let undo = app.buttons["log-undo"]
         expectTrue(undo.waitForExistence(timeout: timeout), "Saved confirmation did not appear")
+        expectTrue(app.buttons["log-review-saved"].exists, "Saved transaction has no review action")
         attachScreenshot(app, "journey-saved")
         undo.tap()
         // The banner confirms the removal where the save was confirmed, then leaves.

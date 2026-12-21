@@ -443,17 +443,21 @@ final class TransactionPresentationTests: XCTestCase {
         XCTAssertNil(QuickLogFocusScrollPolicy.target(for: nil))
     }
 
-    /// The editor scrolls like Log: to the row that carries the id, with a
-    /// split line's note going to its line's row.
+    /// A memo uses its own row when the editor separates the fields for
+    /// accessibility sizes. Each target stays attached to the right line.
     @MainActor
     func testEditorKeyboardScrollTargetsTheRowOfEveryEditableField() {
         let lineID = UUID()
         let fields: [TransactionEditView.FieldFocus] = [.amount, .destinationAmount, .payee, .note, .splitAmount(lineID)]
-        for field in fields {
-            XCTAssertEqual(field.scrollTarget, field)
+        let memo = TransactionEditView.FieldFocus.splitMemo(lineID)
+        for separate in [false, true] {
+            for field in fields {
+                XCTAssertEqual(field.scrollTarget(separateSplitMemo: separate), field)
+            }
+            let target = memo.scrollTarget(separateSplitMemo: separate)
+            XCTAssertEqual(target, separate ? .splitMemo(lineID) : .splitAmount(lineID))
+            XCTAssertNotEqual(TransactionEditView.FieldFocus.splitMemo(UUID()).scrollTarget(separateSplitMemo: separate), target)
         }
-        XCTAssertEqual(TransactionEditView.FieldFocus.splitMemo(lineID).scrollTarget, .splitAmount(lineID))
-        XCTAssertNotEqual(TransactionEditView.FieldFocus.splitMemo(UUID()).scrollTarget, .splitAmount(lineID))
     }
 
     func testOccurrenceDateRefreshesOnlyForAnUntouchedNewDraft() {

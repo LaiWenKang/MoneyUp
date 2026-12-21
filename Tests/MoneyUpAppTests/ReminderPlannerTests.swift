@@ -309,7 +309,7 @@ final class ReminderPlannerTests: XCTestCase {
             date(2026, 10, 4, 19), date(2026, 10, 11, 19), date(2026, 10, 18, 19), date(2026, 10, 25, 19)
         ])
         XCTAssertTrue(reminders.allSatisfy { $0.message == .weeklyReview })
-        XCTAssertEqual(Set(reminders.map(\.route)), [.today])
+        XCTAssertEqual(Set(reminders.map(\.route)), [.weeklyReview])
         XCTAssertTrue(reminders.allSatisfy { $0.identifier.hasPrefix("moneyup.reminder.weekly.") })
         expectSoonestFirst(reminders)
     }

@@ -262,7 +262,7 @@ extension QuickLogEntryView {
 
         Task {
             try? await Task.sleep(for: .seconds(6))
-            guard !isUndoing, !isSaving, !isNamingFavourite,
+            guard !isUndoing, !isSaving, !isNamingFavourite, openingSavedEntryID != entryID,
                   lastSavedEntryID == entryID else { return }
             // VoiceOver and Switch Control users dismiss the persistent
             // correction affordance explicitly, so it cannot vanish before

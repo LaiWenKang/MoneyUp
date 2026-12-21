@@ -62,7 +62,7 @@ jobs:
         run: |
           set -euo pipefail
           python3 Scripts/appstore_release.py --operation "$OPERATION" --build "$BUILD" \
-            --config docs/app-store/0.7.5/release.json --receipt public-release-receipt.json
+            --config docs/app-store/0.7.6/release.json --receipt public-release-receipt.json
       - name: Preserve sanitized release receipt
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9

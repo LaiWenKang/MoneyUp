@@ -1,0 +1,160 @@
+import Foundation
+
+/// A screenshot can suggest fields. It cannot establish settlement or prove
+/// that the sender and recipient accounts belong to the same person.
+public enum BankReceiptReview: Equatable, Sendable {
+    case merchantPayment
+    case checkTransfer
+    case unconfirmed
+    case unclearAmount
+}
+
+enum BankReceipt {
+    typealias Parser = ReceiptTextParser
+
+    private static let transferMarkers = [
+        "transfer successful", "transfer unsuccessful", "transfer failed", "transfer pending",
+        "transfer amount", "transfer completed", "transfer to", "transferred to", "transfer receipt",
+        "funds transfer", "fund transfer", "bank transfer", "instant transfer", "interbank giro",
+        "pindahan dana", "pindahan wang", "resit pindahan", "转账回执", "轉帳收據",
+        "pindahan berjaya", "pemindahan berjaya", "jumlah pindahan", "amaun pindahan",
+        "转账成功", "转账金额", "转账失败", "轉帳成功", "轉帳金額", "轉帳失敗"
+    ]
+    private static let stopMarkers = [
+        "fail", "unsuccessful", "not successful", "not completed", "pending", "scheduled", "processing",
+        "declined", "rejected", "revers", "refund", "cancel", "in progress", "on hold", "received from",
+        "money received", "payment received", "incoming transfer", "credited to", "not paid",
+        "gagal", "dalam proses", "ditolak", "tidak berjaya", "tertunda", "belum", "diproses", "menunggu", "dijadualkan",
+        "dibatalkan", "bayaran balik", "diterima", "退款", "撤销", "撤銷", "取消", "失败", "失敗",
+        "待处理", "待處理", "处理中", "處理中", "预约", "預約", "收款成功", "已收款", "转入", "轉入"
+    ]
+    private static let completed = [
+        "success", "successful", "completed", "payment successful", "payment completed",
+        "transaction successful", "transaction completed", "transfer successful", "transfer completed",
+        "berjaya", "pembayaran berjaya", "bayaran berjaya", "transaksi berjaya", "pemindahan berjaya",
+        "pindahan berjaya", "成功", "交易成功", "付款成功", "支付成功", "转账成功", "轉帳成功"
+    ]
+    private static let amountLabels = [
+        "transaction amount", "transfer amount", "payment amount", "amount paid", "amount transferred",
+        "total amount", "amount", "jumlah pembayaran", "jumlah bayaran", "jumlah pindahan",
+        "amaun pindahan", "amaun transaksi", "jumlah transaksi", "jumlah", "amaun",
+        "交易金额", "交易金額", "支付金额", "支付金額", "付款金额", "付款金額", "转账金额", "轉帳金額", "金额", "金額"
+    ]
+    private static let merchantLabels = [
+        "merchant name", "merchant", "nama peniaga", "peniaga", "商户名称", "商戶名稱", "商家名称", "商家", "商户", "商戶"
+    ]
+
+    static func read(
+        _ input: Parser.CleanedReceiptInput, now: Date, calendar: Calendar,
+        prefersDayFirst: Bool, requiresReview: Bool
+    ) -> ReceiptParseResult? {
+        let lines = input.lines
+        let text = lines.joined(separator: " ").lowercased()
+        let duitNow = text.contains("duitnow") || text.contains("duit now")
+        let transfer = Parser.containsAny(transferMarkers, in: text)
+            || lines.contains { ["transfer", "pindahan", "pemindahan", "转账", "轉帳"].contains($0.lowercased()) }
+        guard duitNow || transfer else { return nil }
+        // A payment method footer alone does not turn a normal till receipt into a bank transfer.
+        if !transfer, !lines.contains(where: isSuccess), !Parser.containsAny(stopMarkers, in: text),
+           Parser.containsAny(["tax invoice", "sales receipt", "subtotal", "sub total"], in: text) {
+            return nil
+        }
+        let currency = Parser.currencyEvidence(in: lines)
+        let confidence = [input.ocrConfidence, input.lineConfidences?.min()].compactMap { $0 }.min()
+        guard !requiresReview, !Parser.containsAny(stopMarkers, in: text),
+              lines.contains(where: isSuccess), (confidence ?? 1) >= 0.5 else {
+            return unavailable(.unconfirmed, currency: currency)
+        }
+        guard let myr = currency.identifiedCurrency, myr.value == "MYR", !currency.hasAmbiguousSymbol,
+              let amount = amountCandidate(lines, currency: myr, confidence: confidence) else {
+            return unavailable(.unclearAmount, currency: currency)
+        }
+        let isQR = text.contains("duitnow qr") || text.contains("duit now qr")
+        let transferLanguage = Parser.containsAny(["transfer", "pindahan", "pemindahan", "转账", "轉帳"], in: text)
+        let merchant = isQR && !transfer && !transferLanguage
+            ? merchantCandidate(lines, confidence: confidence) : nil
+        let dates = Parser.rankedDates(in: lines, now: now, calendar: calendar, prefersDayFirst: prefersDayFirst)
+            .filter { $0.evidence.contains(.transactionDateLabel) }
+        let dateChoices = Parser.dateDetails(dates, input: input)
+        let date = dateChoices.count == 1 ? dateChoices.first : nil
+        // Never give an expense draft to a consumer without a review UI for
+        // person-to-person payments or movement between the user's accounts.
+        let draft = merchant == nil ? TransactionDraft(source: .receipt) : TransactionDraft(
+            amount: amount.value, occurredAt: date?.value, payee: merchant?.value, source: .receipt
+        )
+        return ReceiptParseResult(
+            draft: draft, amountCandidates: [amount.value], merchantCandidates: [merchant?.value].compactMap { $0 },
+            dateCandidates: [date?.value].compactMap { $0 }, categoryHint: nil, noteCandidate: nil,
+            ocrConfidence: confidence, overallConfidence: amount.confidence,
+            amountCandidateDetails: [amount], merchantCandidateDetails: [merchant].compactMap { $0 },
+            dateCandidateDetails: [date].compactMap { $0 }, currencyEvidence: currency,
+            requiresExplicitReview: merchant == nil, bankReview: merchant == nil ? .checkTransfer : .merchantPayment
+        )
+    }
+
+    private static func unavailable(
+        _ reason: BankReceiptReview, currency: ReceiptCurrencyEvidence
+    ) -> ReceiptParseResult {
+        ReceiptParseResult(
+            draft: TransactionDraft(source: .receipt), amountCandidates: [], merchantCandidates: [],
+            dateCandidates: [], categoryHint: nil, noteCandidate: nil,
+            currencyEvidence: currency, requiresExplicitReview: true, bankReview: reason
+        )
+    }
+
+    private static func isSuccess(_ line: String) -> Bool {
+        let status = line.lowercased()
+            .replacingOccurrences(of: #"^(?:(?:transaction |payment )?status|交易状态|交易狀態)\s*[:：]?\s*"#,
+                                  with: "", options: .regularExpression)
+            .replacingOccurrences(of: #"^duit\s?now(?: qr)?\s+"#, with: "", options: .regularExpression)
+            .trimmingCharacters(in: CharacterSet(charactersIn: ".!！✓✔ "))
+        return completed.contains(status)
+    }
+
+    /// Accept only a whole labelled row or its immediate continuation. An
+    /// unlabelled large figure could just as easily be the account balance.
+    private static func fields(_ lines: [String], labels: [String]) -> [String] {
+        var values: [String] = []
+        for (index, line) in lines.enumerated() {
+            let lower = line.lowercased()
+            guard let label = labels.first(where: { lower.hasPrefix($0) }) else { continue }
+            let suffix = line.dropFirst(label.count)
+            guard suffix.isEmpty || suffix.first.map({ " :：".contains($0) }) == true else { continue }
+            let value = suffix.trimmingCharacters(in: CharacterSet(charactersIn: ":： "))
+            if value.isEmpty, lines.indices.contains(index + 1) {
+                values.append(lines[index + 1])
+            } else {
+                values.append(value)
+            }
+        }
+        return values
+    }
+
+    private static func amountCandidate(
+        _ lines: [String], currency: CurrencyCode, confidence: Float?
+    ) -> ReceiptCandidate<Decimal>? {
+        let values = fields(lines, labels: amountLabels)
+        guard values.count == 1, let value = values.first,
+              value.range(of: #"(?i)^(?:RM|MYR)\s*(?:[0-9]{1,3}(?:,[0-9]{3}){1,3}|[0-9]{1,12})\.[0-9]{2}$"#,
+                          options: .regularExpression) != nil else { return nil }
+        let tokens = Parser.moneyTokens(in: value, locale: Locale(identifier: "en_MY"), currency: currency)
+        guard tokens.count == 1, let token = tokens.first, token.value > 0, !token.requiresReview else { return nil }
+        return Parser.candidate(
+            value: token.value, score: 175, parserConfidence: .high,
+            evidence: [.payableAmountLabel, .currencyMarker, .fractionalAmount], ocrConfidence: confidence
+        )
+    }
+
+    private static func merchantCandidate(_ lines: [String], confidence: Float?) -> ReceiptCandidate<String>? {
+        let values = fields(lines, labels: merchantLabels)
+        guard values.count == 1, let name = values.first, (2...64).contains(name.count),
+              name.filter(\.isLetter).count >= 2,
+              name.range(of: #"(?:[0-9][\s-]*){3}|[@*:：/]|(?i:\b(?:account|reference|otp|tac|balance|phone|status|id|duitnow)\b)"#,
+                         options: .regularExpression) == nil,
+              !isSuccess(name), !Parser.containsAny(amountLabels, in: name.lowercased()) else { return nil }
+        return Parser.candidate(
+            value: name, score: 110, parserConfidence: .high,
+            evidence: [.explicitMerchantLabel], ocrConfidence: confidence
+        )
+    }
+}

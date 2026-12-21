@@ -686,7 +686,11 @@ W3_PATH_TYPE_DIGESTS: tuple[tuple[str, str, str, str], ...] = (
     # Undo and Close, and its amount moves to a line of its own rather than being cut (QuickLogSavedSummary).
     # Re-pinned 2026-12-13: the Saved banner container (never the amount) settles 0.97 -> 1.0 once per
     # new save through QuickLogSavedBannerPulse (MoneyUpMotion confirmation; Reduce Motion holds it still).
-    ("App/MoneyUp/QuickLogEntryChrome.swift", "extension", "QuickLogEntryView", "7de3b83e72f31114d63d5708d66adf1e9c132add517ffa650045b7bbe02d207e"),
+    # Re-pinned 2026-12-18: only a fully unlocked post-save banner can show budget feedback or
+    # present the existing transaction editor. QuickLogFormPresentation groups form styling
+    # and sheet state to bound SwiftUI depth. Typed inputs and assistance are unchanged.
+    # Re-pinned 2026-12-20: stack saved actions at XXL and keep Undo at its full width on iPhone SE.
+    ("App/MoneyUp/QuickLogEntryChrome.swift", "extension", "QuickLogEntryView", "0f071fe0e9ce1cb83c84a478bc42fe77ea6dd81c558494687136ceecb8b40a38"),
     (
         "App/MoneyUp/QuickLogEntryBody.swift",
         "extension",
@@ -707,7 +711,8 @@ W3_PATH_TYPE_DIGESTS: tuple[tuple[str, str, str, str], ...] = (
         # "More details" row (QuickLogEntryDetailsPolicy holds it open over an unfinished or
         # money-changing choice); transfers are unchanged; the prepaid-funding anchor stays outside;
         # same bindings, options and edit marks (account picker shared as sourceAccountPicker).
-        "fa7974bfee966657b7ed72ad527a664094f35891078dd9c0171941a2ae92e804",
+        # Re-pinned 2026-12-20: pass the existing save state to LogSaveBar. Typed input and assistance are unchanged.
+        "bb470acce52ae1d5d117fc5d16220b4d8f43569146209ba5cd15e52ef7ba79b3",
     ),
     (
         "App/MoneyUp/QuickLogEntryReceipt.swift",
@@ -715,7 +720,8 @@ W3_PATH_TYPE_DIGESTS: tuple[tuple[str, str, str, str], ...] = (
         "QuickLogEntryView",
         # Re-pinned 2026-09-30: receipts come from a photo, the document camera or a chosen file; a PDF is
         # read from its own text and kept as chosen.
-        "6b04025ea7a14987ca941bdb13c9dd2f7ae13b050c3471ad4c1e6736fe5fc676",
+        # Re-pinned 2026-12-18: Bank reviews outside the compatible expense path leave the draft untouched.
+        "d9104ccc5bde85838c85e369a46c6970835f00720238778e1ab6c9af944c4725",
     ),
     (
         W3_REVIEWED_ENTRY_ASSISTANCE_PATH,
@@ -729,7 +735,8 @@ W3_PATH_TYPE_DIGESTS: tuple[tuple[str, str, str, str], ...] = (
         "extension",
         "QuickLogEntryView",
         # Re-pinned 2026-10-07: secondary text uses the accessible BrandTextSecondary colour (0.7.3 design pass); no behaviour change.
-        "69bbcd743fad48a4c1b767a3d2b1858968b9afcf0c738985da8dc41b881e512f",
+        # Re-pinned 2026-12-18: Unconfirmed bank receipts expose a warning without candidate buttons.
+        "a8e98f3f7fb781cda5990eb1bdab0474101e5de546a05448e6c3d25130714630",
     ),
 )
 W3_PATH_TYPE_ATTRIBUTES = {

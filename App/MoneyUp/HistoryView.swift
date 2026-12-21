@@ -507,7 +507,7 @@ struct HistoryView: View {
                             }
                             .listRowBackground(Color.clear)
                         } else if isInitialHistoryLoadInProgress {
-                            MoneyUpLoadingPlaceholder(title: "history.loading")
+                            MoneyUpLoadingPlaceholder(title: "history.loading", showsTransactionRows: true)
                                 .listRowBackground(Color.clear)
                         } else if !model.hasJournalEntries {
                             MoneyUpStatePlaceholder(
