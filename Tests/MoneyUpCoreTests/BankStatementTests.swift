@@ -45,6 +45,9 @@ final class BankStatementTests: XCTestCase {
         """)
         XCTAssertEqual(preview.rows.map(\.amount), [-4.05, 1000])
         XCTAssertEqual(preview.rows.first?.dayKey, 20260403)
+        let travel = FinancialPeriodBoundary.gregorianCalendar(timeZoneIdentifier: "America/Los_Angeles")
+        let localDate = try XCTUnwrap(preview.rows.first?.captureDate(in: travel))
+        XCTAssertEqual(FinancialPeriodBoundary.dayKey(for: localDate, calendar: travel), 20260403)
         XCTAssertEqual(preview.skipped, 2)
     }
 

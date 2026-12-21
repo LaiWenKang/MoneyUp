@@ -21,7 +21,7 @@ enum BankShortcut {
 extension QuickLogEntryView {
     func applyBankEntryIfNeeded() {
         guard dismissAfterSave, model.canReviewSpending, let seed = bankEntrySeed, seed.kind == kind,
-              sourceAccounts.contains(seed.account) else { return }
+              sourceAccounts.contains(seed.account), let day = seed.row.captureDate(in: captureCalendar) else { return }
         // A bank description may include a private reference. Only a short
         // merchant-like name is eligible for learning or prefill.
         let name = seed.row.detail
@@ -30,7 +30,7 @@ extension QuickLogEntryView {
                           options: .regularExpression) == nil
         let draft = TransactionDraft(
             kind: kind == .income ? .income : kind == .refund ? .refund : .expense,
-            amount: abs(seed.row.amount), occurredAt: seed.row.date,
+            amount: abs(seed.row.amount), occurredAt: day,
             payee: safe && kind != .transfer ? name : nil, accountID: seed.account.id, source: .receipt
         )
         _ = apply(draft, preservesKind: true, suggestsLearnedCategory: kind != .transfer)

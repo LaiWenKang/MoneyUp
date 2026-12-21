@@ -215,7 +215,7 @@ private struct BankStatementWorkspace: View {
             result = (key, rows)
         } catch {
             guard !Task.isCancelled, request == key, model.canReviewSpending else { return }
-            error = "review.unavailable"
+            self.error = "review.unavailable"
         }
     }
 }
@@ -317,7 +317,9 @@ private struct StatementColumnPicker: View {
                     }
                 }
             }
-            if let problem { Label(problem, systemImage: "exclamationmark.triangle") }
+            if let problem {
+                Text(problem).foregroundStyle(Color.moneyUpWarning).accessibilityAddTraits(.isStaticText)
+            }
             Button("import.apply_mapping") { attempt += 1 }
             if working { ProgressView() }
         } header: {

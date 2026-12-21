@@ -9,6 +9,16 @@ public struct BankStatement: Sendable {
         public let dayKey: Int
         public let detail: String
         public let amount: Decimal
+
+        /// The date printed on a statement is a civil day, not an instant.
+        /// Preserve it when the phone's time zone differs from the book's.
+        public func captureDate(in calendar: Calendar) -> Date? {
+            let parts = DateComponents(year: dayKey / 10000, month: dayKey / 100 % 100,
+                                       day: dayKey % 100, hour: 12)
+            guard let local = calendar.date(from: parts),
+                  FinancialPeriodBoundary.dayKey(for: local, calendar: calendar) == dayKey else { return nil }
+            return local
+        }
     }
 
     public enum Issue: Error { case format, currency, limit }
