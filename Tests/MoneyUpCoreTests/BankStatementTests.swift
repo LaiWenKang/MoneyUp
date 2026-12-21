@@ -65,6 +65,23 @@ final class BankStatementTests: XCTestCase {
         }
     }
 
+    func testCustomBankColumnsPreserveCurrencyAndAvoidBalance() throws {
+        let table = try BankStatement.CSV("When,Counterparty,Value,Type,CCY,Balance\n05/10/2026,Lunch,5.70,D,MYR,2876.01")
+        var mapping: [BankStatement.Field: Int] = [.date: 0, .description: 1, .amount: 2, .direction: 3, .currency: 4]
+        func apply(_ code: String = "MYR") throws -> BankStatement {
+            try table.statement(mapping: mapping, currency: CurrencyCode(code), calendar: calendar)
+        }
+        XCTAssertEqual(try apply().rows.first?.amount, -5.70)
+        XCTAssertThrowsError(try apply("SGD"))
+        mapping[.currency] = nil
+        XCTAssertThrowsError(try apply())
+        mapping[.currency] = 4
+        mapping[.amount] = 5
+        XCTAssertThrowsError(try apply())
+        mapping[.amount] = 1
+        XCTAssertThrowsError(try apply())
+    }
+
     func testInvalidCalendarDaysPrecisionSignAndLongSpansRejected() throws {
         let header = "Date,Details,Amount\n"
         let values = try read(header + "29/02/2026,ABC,2\n01/01/2026,XYZ,-2CR\n03/01/2026,A,1.001\n04/01/2026,B,-4")

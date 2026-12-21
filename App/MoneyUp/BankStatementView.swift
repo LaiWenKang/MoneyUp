@@ -13,12 +13,19 @@ struct BankStatementView: View {
     }
 }
 
-private enum StatementFile {
-    static func read(_ url: URL, currency: CurrencyCode, calendar: Calendar) throws -> BankStatement {
+private enum StatementFile: Sendable {
+    case ready(BankStatement)
+    case needsMapping(BankStatement.CSV)
+
+    static func read(_ url: URL, currency: CurrencyCode, calendar: Calendar) throws -> StatementFile {
         let data = try DelimitedImportFile.readData(url)
         let pdf = data.starts(with: "%PDF-".utf8)
         let text = try pdf ? extract(data) : DelimitedImportFile.decode(data)
-        return try BankStatement(text: text, isPDF: pdf, currency: currency, calendar: calendar)
+        do {
+            return .ready(try BankStatement(text: text, isPDF: pdf, currency: currency, calendar: calendar))
+        } catch BankStatement.Issue.format where !pdf {
+            return .needsMapping(try BankStatement.CSV(text))
+        }
     }
 
     private static func extract(_ data: Data) throws -> String {
@@ -48,6 +55,7 @@ private struct BankStatementWorkspace: View {
 
     @Environment(AppModel.self) private var model
     @AppStorage(MoneyAmountPrivacy.storageKey) private var hidden = MoneyAmountPrivacy.defaultHidesAmounts
+    @State private var pendingCSV: BankStatement.CSV?
     @State private var selection: UUID?
     @State private var picking = false
     @State private var reading = false
@@ -96,6 +104,15 @@ private struct BankStatementWorkspace: View {
                 }
             } footer: {
                 Text("banks.format")
+            }
+            if let pendingCSV, let currency = account?.currency {
+                StatementColumnPicker(csv: pendingCSV, currency: currency, calendar: model.reportingCalendar) { value in
+                    self.pendingCSV = nil
+                    statement = value
+                    generation = UUID()
+                }
+                .id(generation)
+                HoldToClearButton { reset() }
             }
             if let statement, account?.currency == statement.currency {
                 if let result, result.0 == current {
@@ -150,6 +167,7 @@ private struct BankStatementWorkspace: View {
 
     private func reset() {
         generation = UUID()
+        pendingCSV = nil
         statement = nil
         result = nil
         error = nil
@@ -175,7 +193,8 @@ private struct BankStatementWorkspace: View {
             guard token == generation, book == model.logicalBookRevision, model.canReviewSpending else { return }
             reading = false
             switch parsed {
-            case let .success(value):
+            case let .success(.needsMapping(csv)): pendingCSV = csv
+            case let .success(.ready(value)):
                 statement = value
                 generation = UUID()
             case .failure(BankStatement.Issue.currency): error = "banks.mismatch"
@@ -211,7 +230,7 @@ private struct BankMovementView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(verbatim: hidden ? MoneyAmountPrivacy.placeholder : item.row.detail).font(.headline)
-            Text(item.row.date, style: .date).environment(\.timeZone, model.reportingCalendar.timeZone)
+            Text(item.row.date.formattedForReporting(.dateTime.year().month().day(), calendar: model.reportingCalendar))
                 .font(.caption)
             if let value = try? Money(item.row.amount, currency: currency) {
                 ReviewMoneyRow(title, value)
@@ -270,6 +289,70 @@ struct BankAutomationGuide: View {
                     .font(.footnote.monospaced()).textSelection(.enabled)
                 Text("banks.columns")
             }
+        }
+    }
+}
+
+private struct StatementColumnPicker: View {
+    @State private var fields: [BankStatement.Field: Int] = [:]
+    @State private var problem: LocalizedStringKey?
+    @State private var working = false
+    @State private var attempt = 0
+    let csv: BankStatement.CSV
+    let currency: CurrencyCode
+    let calendar: Calendar
+    let onSuccess: (BankStatement) -> Void
+
+    var body: some View {
+        Section {
+            Text("banks.mapping")
+            ForEach(BankStatement.Field.allCases, id: \.rawValue) { field in
+                Picker(label(field), selection: Binding(
+                    get: { fields[field] },
+                    set: { fields[field] = $0; problem = nil }
+                )) {
+                    Text(verbatim: "—").tag(Int?.none)
+                    ForEach(csv.headers.indices, id: \.self) { index in
+                        Text(verbatim: csv.headers[index]).tag(Optional(index))
+                    }
+                }
+            }
+            if let problem { Label(problem, systemImage: "exclamationmark.triangle") }
+            Button("import.apply_mapping") { attempt += 1 }
+            if working { ProgressView() }
+        } header: {
+            Text("import.column_mapping")
+        }
+        .disabled(working)
+        .task(id: attempt) { if attempt > 0 { await apply() } }
+    }
+
+    private func apply() async {
+        working = true
+        defer { working = false }
+        let mapping = fields
+        let work = Task.detached(priority: .userInitiated) { [csv, currency, calendar] in
+            try csv.statement(mapping: mapping, currency: currency, calendar: calendar)
+        }
+        let result = await work.result
+        guard !Task.isCancelled, mapping == fields else { return }
+        switch result {
+        case let .success(value): onSuccess(value)
+        case .failure(BankStatement.Issue.currency): problem = "banks.mismatch"
+        case .failure(BankStatement.Issue.limit): problem = "banks.limit"
+        case .failure: problem = "banks.mapping_error"
+        }
+    }
+
+    private func label(_ field: BankStatement.Field) -> LocalizedStringKey {
+        switch field {
+        case .date: "import.field.date"
+        case .description: "import.field.payee"
+        case .amount: "import.field.amount"
+        case .debit: "banks.debit"
+        case .credit: "banks.credit"
+        case .currency: "import.field.currency"
+        case .direction: "banks.direction"
         }
     }
 }

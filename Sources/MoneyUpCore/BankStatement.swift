@@ -21,6 +21,60 @@ public struct BankStatement: Sendable {
         guard ["SGD", "MYR"].contains(currency.value) else { throw Issue.currency }
         guard text.utf8.count <= 2_000_000 else { throw Issue.limit }
         let source = try isPDF ? Self.pdfRows(text) : TransactionCSVImporter.tableRows(text)
+        try self.init(source: source, currency: currency, calendar: calendar)
+    }
+
+    public enum Field: String, CaseIterable, Sendable {
+        case date, description, amount, debit, credit, currency, direction
+    }
+
+    /// Keep a bounded, in-memory table only while the user identifies a
+    /// non-standard export. Only the column titles are exposed to the picker.
+    public struct CSV: Sendable {
+        private let rows: [[String]]
+        public let headers: [String]
+
+        public init(_ text: String) throws {
+            guard text.utf8.count <= 2_000_000 else { throw Issue.limit }
+            rows = try TransactionCSVImporter.tableRows(text)
+            guard rows.count <= 5_001 else { throw Issue.limit }
+            guard let first = rows.first, rows.count >= 2 else { throw Issue.format }
+            headers = first
+        }
+
+        public func statement(
+            mapping: [Field: Int], currency: CurrencyCode, calendar: Calendar
+        ) throws -> BankStatement {
+            guard Set(mapping.values).count == mapping.count, mapping.values.allSatisfy(headers.indices.contains)
+            else { throw Issue.format }
+            var labels = headers.indices.map { "unused\($0)" }
+            for (field, index) in mapping { labels[index] = field.rawValue }
+            // Never discard an explicit currency column or reinterpret a labelled balance.
+            for (index, header) in headers.enumerated() {
+                let key = header.lowercased().filter(\.isLetter)
+                if BankColumns.currencyKeys.contains(key), mapping[.currency] != index { throw Issue.currency }
+                if BankColumns.directionKeys.contains(key), mapping[.direction] != index { throw Issue.format }
+                if [mapping[.debit], mapping[.credit], mapping[.amount]].contains(index) {
+                    let forbidden = #"(?i)balance|baki|余额|結餘|结余|reference|account|card number|电话|账号|编号"#
+                    guard header.range(of: forbidden, options: .regularExpression) == nil else { throw Issue.format }
+                    let pattern = #"(?i)(?<![A-Z])(?:[A-Z]{3}|RM|S\$)(?![A-Z])"#
+                    let regex = try NSRegularExpression(pattern: pattern)
+                    let ns = header as NSString
+                    for match in regex.matches(in: header, range: NSRange(location: 0, length: ns.length)) {
+                        let token = ns.substring(with: match.range).uppercased()
+                        let code = token == "RM" ? "MYR" : token == "S$" ? "SGD" : token
+                        if Locale.commonISOCurrencyCodes.contains(code), code != currency.value { throw Issue.currency }
+                    }
+                }
+            }
+            var copy = rows
+            copy[0] = labels
+            return try BankStatement(source: copy, currency: currency, calendar: calendar)
+        }
+    }
+
+    private init(source: [[String]], currency: CurrencyCode, calendar: Calendar) throws {
+        guard ["SGD", "MYR"].contains(currency.value) else { throw Issue.currency }
         guard source.count <= 5_001 else { throw Issue.limit }
         guard let header = source.first else { throw Issue.format }
         let columns = try BankColumns(header, currency: currency)
@@ -96,6 +150,9 @@ private struct BankColumns {
     let code: Int?
     let direction: Int?
 
+    static let currencyKeys = ["currency", "currencycode", "ccy", "matauang", "matawang", "币种", "货币"]
+    static let directionKeys = ["drcr", "crdr", "debitcredit", "creditdebit", "direction", "收支", "借贷标志"]
+
     init(_ header: [String], currency: CurrencyCode) throws {
         let keys = header.map { $0.lowercased().filter { $0.isLetter || $0 == "$" } }
         func column(_ names: [String]) throws -> Int? {
@@ -122,8 +179,13 @@ private struct BankColumns {
         signed = try monetary(["amount", "transactionamount", "jumlah", "amaun", "金额", "交易金额"])
         debit = try monetary(["debit", "debitamount", "withdrawal", "withdrawals", "dr", "pengeluaran", "支出", "借方"])
         credit = try monetary(["credit", "creditamount", "deposit", "deposits", "cr", "kredit", "存入", "收入", "贷方"])
-        code = try column(["currency", "currencycode", "ccy", "matauang", "matawang", "币种", "货币"])
-        direction = try column(["drcr", "crdr", "debitcredit", "creditdebit", "direction", "收支"])
+        code = try column(Self.currencyKeys)
+        direction = try column(Self.directionKeys)
+        if signed != nil, direction == nil,
+           !Set(["type", "transactiontype", "txntype", "类型", "交易类型"]).isDisjoint(with: keys) {
+            // An unsigned amount may be a debit. Require the user to map type explicitly.
+            throw BankStatement.Issue.format
+        }
         guard signed == nil ? (debit != nil && credit != nil && direction == nil) : (debit == nil && credit == nil)
         else { throw BankStatement.Issue.format }
     }
@@ -136,8 +198,8 @@ private struct BankColumns {
             let sign: Int?
             switch flag {
             case nil: sign = nil
-            case "DR", "D", "DEBIT", "支出": sign = -1
-            case "CR", "C", "CREDIT", "收入": sign = 1
+            case "DR", "D", "DEBIT", "EXPENSE", "WITHDRAWAL", "OUT", "支出", "借": sign = -1
+            case "CR", "C", "CREDIT", "INCOME", "DEPOSIT", "IN", "KREDIT", "收入", "贷": sign = 1
             default: return nil
             }
             return try Self.number(field(signed), sign: sign, currency: currency)

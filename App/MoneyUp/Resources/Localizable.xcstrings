@@ -1,6 +1,11 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "banks.mapping" : {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Choose your bank’s date and description columns. Pick one signed amount, an amount with direction, or separate debit and credit columns. Include currency when available. Never select a balance."}},"zh-Hans":{"stringUnit":{"state":"translated","value":"选择银行流水中的日期和描述列。金额可用正负数一列、金额加收支方向，或支出和收入两列。如有币种列请选上。切勿选择余额。"}}}},
+    "banks.mapping_error" : {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Check the columns and date format. Choose a different column for each field. Use DR or CR for direction."}},"zh-Hans":{"stringUnit":{"state":"translated","value":"请检查列对应关系和日期格式。每个字段应使用不同的列，收支方向可用 DR 或 CR。"}}}},
+    "banks.debit" : {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Debit · money out"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"支出（Debit）"}}}},
+    "banks.credit" : {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Credit · money in"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"收入（Credit）"}}}},
+    "banks.direction" : {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Direction · DR or CR"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"收支方向（DR 或 CR）"}}}},
     "banks.account" : {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Account on statement"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"账单对应账户"}}}},
     "banks.title" : {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Bank reconciliation"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"银行对账"}}}},
     "banks.choose" : {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Choose an account"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"请选择账户"}}}},

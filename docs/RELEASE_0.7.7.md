@@ -11,7 +11,23 @@
 
 No bank allowlist. A bank or digital bank can be used with a compatible export, including a locally reformatted file. Header variants and payment rails are format support. They do not establish compatibility with every proprietary export, app version, language or PDF layout. There is no live sync, credential collection, notification scraping or background posting.
 
-Use one account and currency per file. Prefer UTF-8 CSV with Date,Description,Debit,Credit,Currency or Date,Description,Amount,Currency. Use YYYY-MM-DD or day first dates with a four digit year. Signed negative amounts and debits decrease the account. Positive amounts and credits increase it. Use DR/CR or explicit signs on a text PDF. Check sign conventions, posting dates, foreign transactions, transfers and refunds. Do not include account numbers or private identifiers in descriptions.
+Use one account and currency per file. If the CSV header is unfamiliar, choose the columns on device. A title page, multiple tables in one file or nonstandard date and amount formats can still require local conversion. Prefer UTF-8 CSV with Date,Description,Debit,Credit,Currency or Date,Description,Amount,Currency. Use YYYY-MM-DD or day first dates with a four digit year. Signed negative amounts and debits decrease the account. Positive amounts and credits increase it. Use DR/CR or explicit signs on a text PDF. Check sign conventions, posting dates, foreign transactions, transfers and refunds. Do not include account numbers or private identifiers in descriptions.
+
+## Review and automation
+
+Open Today → Weekly review & bills → Bank reconciliation. Missing refers to an unmatched statement row in the selected account on the attributed financial day. A likely match also needs the same signed amount and normalized merchant. Nothing is silently merged or written. Review individual drafts before saving. The existing general import tool remains available for batch import. Hidden amounts suppress preview details and creation actions until revealed.
+
+For an optional iOS Share Sheet shortcut, receive images, extract text on the device, and keep the actual rail, status (including any warning), labelled amount, merchant and date. Add a Text action with BANK alone on line one. Send that text to MoneyUp’s Log with words. Do not supply full alerts, credentials, balances, codes or identifiers. The receipt review declines unknown or possibly truncated input. Set personal reminders via Shortcuts when leaving a bank app or receiving a filtered message. A trigger cannot establish payment status.
+
+An illustrative Shortcuts payload follows.
+
+    BANK
+    SGQR
+    Payment successful
+    Merchant: Example Tea
+    Amount: SGD 4.50
+
+The monthly view compares attributed transactions through the current day with the corresponding portion of the previous month. It caps the previous window at month end. Review flags are in-app only. The next-income card assumes zero reserve and opens an editable estimate. A savings completion estimate appears for a continuing goal with a full trailing month of positive net contributions.
 
 ## Direct access assessment
 
