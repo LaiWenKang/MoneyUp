@@ -28,6 +28,9 @@ REVIEWED_CORE_CRYPTOKIT = {
     "Sources/MoneyUpCore/TransactionCSVRowParser.swift": "SHA256",
 }
 REVIEWED_COLORSETS = {
+    "App/MoneyUpShare/Assets.xcassets/AccentColor.colorset": (
+        "#34785F", "#82CEAE", "#1F6047", "#A4E7CA",
+    ),
     "App/MoneyUp/Assets.xcassets/AccentColor.colorset": (
         "#34785F",
         "#82CEAE",
@@ -1633,6 +1636,15 @@ def validate_static_localizations(root: Path) -> list[Violation]:
         ),
         (root / "App" / "MoneyUpWidget", ((widget_keys, widget_catalog),)),
     )
+    share_root = root / "App" / "MoneyUpShare"
+    if share_root.exists():
+        share_catalog = "App/MoneyUpShare/Localizable.xcstrings"
+        share_keys, errors = _catalog(root, share_catalog)
+        violations.extend(errors)
+        source_contract += (
+            (share_root, ((share_keys, share_catalog),)),
+            (root / "App" / "ReceiptSharing", ((app_keys, app_catalog), (share_keys, share_catalog))),
+        )
     for directory, catalogs in source_contract:
         if not directory.is_dir():
             continue

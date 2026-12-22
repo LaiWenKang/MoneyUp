@@ -17,6 +17,26 @@ Use one account and currency per file. If the CSV header is unfamiliar, choose t
 
 Open Today → Weekly review & bills → Bank reconciliation. Missing refers to an unmatched statement row in the selected account on the attributed financial day. A likely match also needs the same signed amount and normalized merchant. Nothing is silently merged or written. Review individual drafts before saving. The existing general import tool remains available for batch import. Hidden amounts suppress preview details and creation actions until revealed.
 
+### Native sharing
+
+Open MoneyUp and unlock the book once so the app can prepare its public
+recipient key. In a bank app or Photos choose Share → MoneyUp on one image,
+one unencrypted PDF page, or payment text. Review the proposed amount and
+choose Add to MoneyUp inbox. Open the unlocked app within 24 hours and tap
+Review shared receipts. A single merchant payment with one matching account
+opens Quick Log directly. Multiple accounts and personal transfers need a
+choice. Check the date, category and amount, then save. Cancel keeps the
+draft. The extension cannot read the journal, initiate payments, launch the
+containing app on demand or write expenses without review.
+
+Release checks include the embedded share target, signature and App Group.
+Before distribution confirm the new App ID in docs/APPLE_SETUP.md. Verify
+actual bank share availability and discoverability on a device with a test
+account. Check both languages, lock/unlock, cancellation, repeated taps,
+wrong currencies, completed vs pending, encrypted PDF rejection and expiry.
+
+### Optional Shortcuts
+
 For an optional iOS Share Sheet shortcut, receive images, extract text on the device, and keep the actual rail, status (including any warning), labelled amount, merchant and date. Add a Text action with BANK alone on line one. Send that text to MoneyUp’s Log with words. Do not supply full alerts, credentials, balances, codes or identifiers. The receipt review declines unknown or possibly truncated input. Set personal reminders via Shortcuts when leaving a bank app or receiving a filtered message. A trigger cannot establish payment status.
 
 An illustrative Shortcuts payload follows.

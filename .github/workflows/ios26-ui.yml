@@ -47,6 +47,7 @@ jobs:
             -only-testing:MoneyUpTests/AppwideExperienceTests \
             -only-testing:MoneyUpTests/OverviewInsightTests \
             -only-testing:MoneyUpTests/SmartOverviewRenderTests \
+            -only-testing:MoneyUpTests/SharedPaymentTests \
             -only-testing:MoneyUpTests/AppwideRenderEvidenceTests \
             -only-testing:MoneyUpTests/Feedback1039RegressionTests \
             -only-testing:MoneyUpTests/AutomaticUnlockTests \

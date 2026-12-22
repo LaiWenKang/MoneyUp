@@ -267,9 +267,28 @@ private struct BankMovementView: View {
 
 struct BankEntrySeed: Sendable, Identifiable {
     let id = UUID()
-    let row: BankStatement.Row
     let account: LedgerAccount
     let kind: QuickLogKind
+    let statement: BankStatement.Row?
+    let payment: SharedPayment?
+    let onSaved: (@MainActor @Sendable () -> Void)?
+
+    init(row: BankStatement.Row, account: LedgerAccount, kind: QuickLogKind) {
+        self.statement = row
+        self.account = account
+        self.kind = kind
+        payment = nil
+        onSaved = nil
+    }
+
+    init(payment: SharedPayment, account: LedgerAccount, kind: QuickLogKind,
+         onSaved: @escaping @MainActor @Sendable () -> Void) {
+        self.payment = payment
+        self.account = account
+        self.kind = kind
+        statement = nil
+        self.onSaved = onSaved
+    }
 }
 
 extension EnvironmentValues {
@@ -279,6 +298,7 @@ extension EnvironmentValues {
 struct BankAutomationGuide: View {
     var body: some View {
         Section("banks.guide") {
+            DisclosureGroup("shared.intro") { Text("shared.steps") }
             DisclosureGroup("banks.shortcut") {
                 Text("banks.shortcut_steps")
                 Text("banks.shortcut_privacy")

@@ -107,9 +107,9 @@ Long-press the Home Screen or Lock Screen, add a widget, and search for MoneyUp.
 The horned-money small and Lock Screen widgets can be configured for Expense,
 Income, Transfer, Refund, Smart Entry, Receipt, Budget Status, or Smart Overview;
 the medium widget shows illustrated quick actions or the selected passive
-summary. The App Group allowlist is exactly the nonfinancial language
+summary. The widget reads the nonfinancial language
 preference, one opt-in bounded atomic schema-4 summary `Data` value, and one
-bounded data-free quick-action ingress JSON file; there is no fourth key or file.
+bounded data-free quick-action ingress JSON file. The 0.7.7 Share inbox is encrypted separately in the same App Group.
 The summary contains status, a bounded reporting-period token, rounded budget/
 allowance percentages, review and expense-commitment counts, expiry, and
 reporting-calendar-relative due-day distance. The ingress contains only schema/

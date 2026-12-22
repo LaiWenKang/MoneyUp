@@ -53,9 +53,9 @@ until it is delivered or cleared. The reminder choices (which reminders, at what
 time, and that switch) are stored on the device and contain no amount, name, or
 identifier from the book.
 
-MoneyUp's local App Group has an exact three-artifact allowlist: the chosen
-non-financial app-language preference; one atomic, versioned schema-4 Budget
-Status/Smart Overview snapshot when the user explicitly enables summaries; and
+MoneyUp's widget uses three items in the local App Group. These are the chosen
+non-financial app-language preference, one atomic versioned schema-4 Budget
+Status/Smart Overview snapshot when the user explicitly enables summaries and
 one bounded data-free quick-action ingress JSON file. The snapshot may contain state, a bounded
 reporting-period token, bounded budget and allowance percentages, bounded review
 and active expense-commitment counts, expiry, and a reporting-calendar-derived
@@ -63,10 +63,20 @@ relative due-day distance. The ingress file contains only schema/authority
 metadata, admission state, opaque handoff tokens, and one of six fixed action
 types. Neither contains an
 exact due date, amount, payee, account name, holding, symbol, quote, balance,
-transaction/book/ledger identifier, note, attachment, or extracted evidence;
-no other App Group key or file is approved. Disabling summaries or erasing the
+transaction/book/ledger identifier, note, attachment, or extracted evidence. Disabling summaries or erasing the
 book removes the snapshot, and erase/restore boundaries invalidate old action
 requests. Quick-action widget timelines remain free of financial values.
+
+The 0.7.7 share extension reads one image, one single-page PDF or payment
+text that you share with MoneyUp. It processes that input locally. If you
+choose Add to MoneyUp inbox, the extension encrypts the proposed amount,
+currency, optional merchant and date with the app's public key. The App Group
+also holds that public key and at most 12 encrypted drafts with random file
+names. The source document, raw text, bank identifiers and ledger key are
+excluded. Only the unlocked MoneyUp app reviews these drafts. They expire
+after 24 hours, are cleaned up when the inbox reopens, and are removed after
+saving, discarding or erasing local data. The inbox is excluded from backups.
+A new book with a different creation time invalidates the old inbox.
 
 Home Screen quick actions, the optional Focus filter, and Siri Suggestions carry
 no book data. A quick action carries only the name of a fixed action (such as

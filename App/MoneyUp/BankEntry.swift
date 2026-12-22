@@ -21,16 +21,28 @@ enum BankShortcut {
 extension QuickLogEntryView {
     func applyBankEntryIfNeeded() {
         guard dismissAfterSave, model.canReviewSpending, let seed = bankEntrySeed, seed.kind == kind,
-              sourceAccounts.contains(seed.account), let day = seed.row.captureDate(in: captureCalendar) else { return }
+              sourceAccounts.contains(seed.account) else { return }
+        if let item = seed.payment {
+            guard item.canReview(at: Date()), seed.account.currency == item.money.currency else { return }
+            let day = item.date(in: captureCalendar)
+            let draft = TransactionDraft(amount: item.money.amount, occurredAt: day ?? item.created,
+                                         payee: item.merchant, accountID: seed.account.id, source: .receipt)
+            _ = apply(draft, preservesKind: true, suggestsLearnedCategory: kind == .expense)
+            if day == nil { smartMessage = AppLocalization.string("shared.date_check") }
+            selectDefaults()
+            isShowingOptionalDetails = true
+            return
+        }
+        guard let row = seed.statement, let day = row.captureDate(in: captureCalendar) else { return }
         // A bank description may include a private reference. Only a short
         // merchant-like name is eligible for learning or prefill.
-        let name = seed.row.detail
+        let name = row.detail
         let safe = name.count <= 64 && name.contains(where: \.isLetter)
             && name.range(of: #"\d|[@:/#*]|(?i:\b(?:account|reference|otp|tac|balance|phone|id|uen)\b)"#,
                           options: .regularExpression) == nil
         let draft = TransactionDraft(
             kind: kind == .income ? .income : kind == .refund ? .refund : .expense,
-            amount: abs(seed.row.amount), occurredAt: day,
+            amount: abs(row.amount), occurredAt: day,
             payee: safe && kind != .transfer ? name : nil, accountID: seed.account.id, source: .receipt
         )
         _ = apply(draft, preservesKind: true, suggestsLearnedCategory: kind != .transfer)

@@ -366,6 +366,7 @@ final class AppModel {
     let lockedFavouriteStore: any LockedFavouriteShortcutStoring
     let receiptRecognizer: ReceiptLineRecognizer
     let lifecycleHooks: AppModelLifecycleHooks
+    let usesSharedPaymentInbox: Bool
     let databaseURLForErase: URL?
     let deleteDatabaseKey: @Sendable () throws -> Void
     let dataEraseIntent: DataEraseIntentAccess
@@ -467,6 +468,7 @@ final class AppModel {
         dataEraseIntent: DataEraseIntentAccess = .production,
         quickActionRouteBroker: MoneyUpQuickActionRouteBroker = .shared
     ) {
+        usesSharedPaymentInbox = true
         services = AppModelServices()
         lockedCaptureStore = LockedCaptureStore()
         lockedFavouriteStore = LockedFavouriteShortcutStore()
@@ -534,6 +536,7 @@ final class AppModel {
         currentDate: @escaping @Sendable () -> Date = Date.init,
         services: AppModelServices? = nil
     ) {
+        usesSharedPaymentInbox = false
         self.services = services ?? AppModelServices()
         self.lockedCaptureStore = lockedCaptureStore
         self.lockedFavouriteStore = lockedFavouriteStore
@@ -598,6 +601,7 @@ final class AppModel {
         lockedCaptureStore: any LockedCaptureStoring,
         receiptRecognizer: @escaping ReceiptLineRecognizer
     ) {
+        usesSharedPaymentInbox = false
         services = AppModelServices()
         self.lockedCaptureStore = lockedCaptureStore
         self.lockedFavouriteStore = InMemoryLockedFavouriteShortcutStore()

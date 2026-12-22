@@ -32,7 +32,11 @@ enum ReceiptDocumentReader {
     private static let maximumLineCharacters = 1_024
     private static let minimumAlphanumerics = 12
     private static let minimumDigits = 3
+    #if MONEYUP_SHARE
+    private static let maximumRenderPixels: CGFloat = 1_600
+    #else
     private static let maximumRenderPixels: CGFloat = 2_600
+    #endif
     private static let maximumRenderScale: CGFloat = 3
     /// A character is about half a line high, so one copy of a text spans about
     /// half a line height per character and two copies side by side a whole one;

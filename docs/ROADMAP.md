@@ -366,15 +366,15 @@ by 0.7.1's documented default-on setting with an explicit opt-out.
 - [x] Optional bounded encrypted image/PDF evidence lifecycle and local search
   projection included in raw snapshot and `.moneyup` restore, excluded from
   readable exports, widgets, logs, and diagnostics
-- [x] `group.com.laiwenkang.MoneyUp` has an exact three-artifact allowlist: one
+- [x] `group.com.laiwenkang.MoneyUp` supports three widget artifacts, including one
   nonfinancial language preference, one atomic bounded schema-4 Budget Status/
   Smart Overview summary `Data` value, and one bounded data-free quick-action
   ingress JSON file. The summary contains only state, a bounded reporting-period
   token, rounded budget/allowance percentages, bounded review/expense-commitment
   counts, expiry, and relative due-day distance. The ingress contains only
   schema/authority and admission metadata, opaque tokens, and one of six closed
-  action values. Neither artifact contains exact due dates or record fields, and
-  there is no fourth App Group key or file
+  action values. Neither artifact contains exact due dates or record fields.
+  The 0.7.7 Share feature uses a separate, bounded encrypted inbox.
 - [x] Action-only App Intents, bilingual App Shortcuts, interactive quick-action
   widgets, and an iOS 18 Control Widget share one strict URL allowlist; no
   platform action writes or returns transaction data

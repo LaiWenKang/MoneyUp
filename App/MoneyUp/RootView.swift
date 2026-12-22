@@ -389,6 +389,7 @@ struct MainTabView: View {
                 .tabItem { Label("tab.assets", systemImage: "wallet.bifold.fill") }
                 .tag(MoneyUpSection.assets)
         }
+        .safeAreaInset(edge: .top, spacing: 0) { SharedPaymentBanner() }
         .modifier(TransactionPreparationPresenter(openLog: { selectedSection = .log }))
         .environment(\.appReportingSnapshot, reportingClock.snapshot)
         .environment(\.moneyUpReduceMotion, model.displayPreferences.reducesMotion)

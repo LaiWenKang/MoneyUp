@@ -137,12 +137,16 @@ def validate(root: Path = ROOT) -> list[str]:
         "DatabaseKeyStore.swift": 2,
         "LockedCaptureStore.swift": 2,
         "CloudBackupVault.swift": 1,
+        "SharedPaymentInbox.swift": 1,
     }
     if keychain_sites != expected_keychain_sites:
         errors.append(
             "SecItemCopyMatching inventory drifted: expected "
             f"{expected_keychain_sites}, found {keychain_sites}"
         )
+    inbox = mask_comments_and_strings(read(root, Path("App/MoneyUp/SharedPaymentInbox.swift"), errors))
+    if ("actor SharedPaymentInbox" not in inbox or "@MainActor" in inbox or "nonisolated func" in inbox):
+        errors.append("payment inbox Keychain reads must stay isolated to their non-main actor")
     cloud_vault = mask_comments_and_strings(read(root,
         Path("App/MoneyUp/CloudBackup/CloudBackupVault.swift"), errors))
     if ("actor CloudBackupKeychainVault" not in cloud_vault or "@MainActor" in cloud_vault

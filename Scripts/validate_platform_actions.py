@@ -151,6 +151,8 @@ COMPILED_SWIFT_ROOTS = (
     "App/MoneyUp",
     "App/Shared",
     "App/MoneyUpWidget",
+    "App/ReceiptSharing",
+    "App/MoneyUpShare",
     "Sources",
 )
 IGNORED_SWIFT_INVENTORY_ROOTS = {
@@ -2921,7 +2923,11 @@ def validate_identity_and_capture_boundary(root: Path) -> list[str]:
     if "bundleIdPrefix: com.laiwenkang" not in project:
         errors.append("project bundle ID prefix drifted")
     expected_target_sources = {
-        "MoneyUp": ["App/MoneyUp", "App/Shared"],
+        "MoneyUp": ["App/MoneyUp", "App/ReceiptSharing", "App/Shared"],
+        "MoneyUpShare": [
+            "App/MoneyUpShare", "App/ReceiptSharing", "App/MoneyUp/ReceiptScanner.swift",
+            "App/MoneyUp/ReceiptDocumentReader.swift", "App/MoneyUp/ReceiptRecognitionAcceptancePolicy.swift",
+        ],
         "MoneyUpTests": ["Tests/MoneyUpAppTests"],
         "MoneyUpUITests": ["Tests/MoneyUpUITests"],
         "MoneyUpWidget": ["App/MoneyUpWidget", "App/Shared"],
@@ -2942,6 +2948,7 @@ def validate_identity_and_capture_boundary(root: Path) -> list[str]:
         TEST_BUNDLE_ID,
         PERFORMANCE_TEST_BUNDLE_ID,
         WIDGET_BUNDLE_ID,
+        "com.laiwenkang.MoneyUp.Share",
         "com.laiwenkang.MoneyUpUITests",
     ]
     if bundle_ids != expected_bundle_ids:
@@ -2970,6 +2977,7 @@ def validate_identity_and_capture_boundary(root: Path) -> list[str]:
     for relative in (
         "App/MoneyUp/MoneyUp.entitlements",
         "App/MoneyUpWidget/MoneyUpWidget.entitlements",
+        "App/MoneyUpShare/MoneyUpShare.entitlements",
     ):
         path = root / relative
         try:

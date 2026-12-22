@@ -247,6 +247,7 @@ jobs:
           entitlement_paths = (
               pathlib.Path("App/MoneyUp/MoneyUp.entitlements"),
               pathlib.Path("App/MoneyUpWidget/MoneyUpWidget.entitlements"),
+              pathlib.Path("App/MoneyUpShare/MoneyUpShare.entitlements"),
           )
           expected = [app_group]
           for path in entitlement_paths:
@@ -569,18 +570,22 @@ jobs:
           set -euo pipefail
           APP_PATH="$ARCHIVE_PATH/Products/Applications/MoneyUp.app"
           WIDGET_PATH="$APP_PATH/PlugIns/MoneyUpWidget.appex"
+          SHARE_PATH="$APP_PATH/PlugIns/MoneyUpShare.appex"
           # exportArchive preserves requested capabilities from archive
           # signatures. Preserve the App Group and, for the cloud beta, its
           # associated callback domain from the generated app entitlement file.
           # No development profile is required; Apple Distribution replaces these ad-hoc
           # signatures during export.
           codesign --force --sign - \
+            --entitlements App/MoneyUpShare/MoneyUpShare.entitlements \
+            "$SHARE_PATH"
+          codesign --force --sign - \
             --entitlements App/MoneyUpWidget/MoneyUpWidget.entitlements \
             "$WIDGET_PATH"
           codesign --force --sign - \
             --entitlements "$CLOUD_APP_ENTITLEMENTS" \
             "$APP_PATH"
-          for BUNDLE_PATH in "$WIDGET_PATH" "$APP_PATH"; do
+          for BUNDLE_PATH in "$WIDGET_PATH" "$SHARE_PATH" "$APP_PATH"; do
             codesign --verify --strict --verbose=2 "$BUNDLE_PATH"
             ARCHIVE_ENTITLEMENTS="$RUNNER_TEMP/$(basename "$BUNDLE_PATH").archive-entitlements.plist"
             codesign -d --entitlements :- "$BUNDLE_PATH" > "$ARCHIVE_ENTITLEMENTS"
@@ -606,7 +611,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for DSYM_NAME in MoneyUp.app.dSYM MoneyUpWidget.appex.dSYM; do
+          for DSYM_NAME in MoneyUp.app.dSYM MoneyUpWidget.appex.dSYM MoneyUpShare.appex.dSYM; do
             if [[ ! -d "$ARCHIVE_PATH/dSYMs/$DSYM_NAME" ]]; then
               echo "::error::The archive is missing $DSYM_NAME."
               exit 1
@@ -702,6 +707,7 @@ jobs:
           ditto -x -k "$IPA_PATH" "$IPA_EXPANDED_DIRECTORY"
           APP_PATH="$IPA_EXPANDED_DIRECTORY/Payload/MoneyUp.app"
           WIDGET_PATH="$APP_PATH/PlugIns/MoneyUpWidget.appex"
+          SHARE_PATH="$APP_PATH/PlugIns/MoneyUpShare.appex"
           python3 Scripts/validate_built_bundle.py \
             --app "$APP_PATH" \
             --marketing-version "$MARKETING_VERSION" \
@@ -710,7 +716,8 @@ jobs:
             --widget-bundle-id "$WIDGET_BUNDLE_ID"
           codesign --verify --deep --strict --verbose=2 "$APP_PATH"
           codesign --verify --strict --verbose=2 "$WIDGET_PATH"
-          for BUNDLE_PATH in "$APP_PATH" "$WIDGET_PATH"; do
+          codesign --verify --strict --verbose=2 "$SHARE_PATH"
+          for BUNDLE_PATH in "$APP_PATH" "$WIDGET_PATH" "$SHARE_PATH"; do
             PROFILE_PATH="$BUNDLE_PATH/embedded.mobileprovision"
             if [[ ! -f "$PROFILE_PATH" ]]; then
               echo "::error::$(basename "$BUNDLE_PATH") has no embedded provisioning profile."

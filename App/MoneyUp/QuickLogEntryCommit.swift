@@ -70,6 +70,7 @@ extension QuickLogEntryView {
 
             completeSuccessfulSave(entryID: savedEntryID)
             if dismissAfterSave {
+                bankEntrySeed?.onSaved?()
                 dismiss()
             }
             // This is the exact SwiftUI state-publication/dismissal-request

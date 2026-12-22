@@ -390,6 +390,11 @@ extension AppModel {
         try FileManager.default.removeItem(at: url)
     }
 
+    func erasePrivateStateIfProduction() async throws {
+        if usesSharedPaymentInbox { try await SharedPaymentInbox.shared.erase() }
+        try await eraseCloudBackupLocalStateIfProduction()
+    }
+
     /// Idempotent completion shared by an in-process erase and startup recovery.
     /// The high-value book key is destroyed first; the marker remains durable
     /// until main/WAL/SHM, locked-inbox key/ciphertext, and every retryable step
@@ -399,7 +404,7 @@ extension AppModel {
         deleteDatabaseKey: @Sendable () throws -> Void,
         lockedCaptureStore: any LockedCaptureStoring,
         removeKeyCliffRecoveryArtifacts: @Sendable () throws -> Void = {},
-        eraseCloudBackupState: @Sendable () async throws -> Void = {},
+        erasePrivateState: @Sendable () async throws -> Void = {},
         eraseLockedFavourites: @Sendable () async throws -> Void = {},
         clearEraseIntent: @Sendable () throws -> Void
     ) async throws {
@@ -412,7 +417,7 @@ extension AppModel {
         try removeKeyCliffRecoveryArtifacts()
         try await lockedCaptureStore.eraseAll()
         try await eraseLockedFavourites()
-        try await eraseCloudBackupState()
+        try await erasePrivateState()
         try clearEraseIntent()
     }
 

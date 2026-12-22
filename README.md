@@ -175,9 +175,9 @@ Smart Overview cold routing. See [app-wide review and evidence](docs/APPWIDE_EXP
   budget/allowance percentages, a bounded review count, a bounded active
   expense-commitment count, expiry, and a relative due-day count,
   never amounts, payees, accounts, holdings/symbols/quotes, balances, notes/
-  evidence, or domain identifiers. The App Group allowlist contains only that
+  evidence, or domain identifiers. The widget reads only that
   atomic summary, the non-financial language preference, and one bounded
-  data-free quick-action ingress file; there is no fourth key or file. An absent
+  data-free quick-action ingress file. A separate encrypted Share inbox uses the same App Group. An absent
   summary means disabled, while corrupt, future, oversized, contradictory, or
   negative-field content makes the whole generation stale. The extension is
   read-only, the app canonicalizes stale storage, accessibility text sizes

@@ -75,6 +75,7 @@ jobs:
             -resultBundlePath "$RUNNER_TEMP/ReleaseQAUnits.xcresult" \
             -derivedDataPath "$RUNNER_TEMP/ReleaseQADerivedData" \
             -parallel-testing-enabled NO \
+            -only-testing:MoneyUpTests/SharedPaymentTests \
             -only-testing:MoneyUpTests/QuickLogKeyboardJourneyTests \
             -only-testing:MoneyUpTests/TransactionPresentationTests \
             SWIFT_TREAT_WARNINGS_AS_ERRORS=YES CODE_SIGNING_ALLOWED=NO test || status=1

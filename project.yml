@@ -26,6 +26,7 @@ targets:
     platform: iOS
     sources:
       - path: App/MoneyUp
+      - path: App/ReceiptSharing
       - path: App/Shared
     dependencies:
       - package: MoneyUpPackage
@@ -35,6 +36,8 @@ targets:
       - package: MoneyUpPackage
         product: MoneyUpIntelligence
       - target: MoneyUpWidget
+        embed: true
+      - target: MoneyUpShare
         embed: true
     info:
       path: App/MoneyUp/Info.plist
@@ -144,6 +147,49 @@ targets:
         APPLICATION_EXTENSION_API_ONLY: YES
         SKIP_INSTALL: true
         CODE_SIGN_ENTITLEMENTS: App/MoneyUpWidget/MoneyUpWidget.entitlements
+
+  MoneyUpShare:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: App/MoneyUpShare
+      - path: App/ReceiptSharing
+      - path: App/MoneyUp/ReceiptScanner.swift
+      - path: App/MoneyUp/ReceiptDocumentReader.swift
+      - path: App/MoneyUp/ReceiptRecognitionAcceptancePolicy.swift
+    dependencies:
+      - package: MoneyUpPackage
+        product: MoneyUpCore
+    info:
+      path: App/MoneyUpShare/Info.plist
+      properties:
+        CFBundleDisplayName: MoneyUp
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.share-services
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).ShareViewController
+          NSExtensionAttributes:
+            NSExtensionActivationRule: >-
+              extensionItems.@count == 1 AND
+              SUBQUERY(extensionItems, $item, $item.attachments.@count == 1 AND
+              SUBQUERY($item.attachments, $file,
+              ANY $file.registeredTypeIdentifiers UTI-CONFORMS-TO "public.image" OR
+              ANY $file.registeredTypeIdentifiers UTI-CONFORMS-TO "com.adobe.pdf" OR
+              ANY $file.registeredTypeIdentifiers UTI-CONFORMS-TO "public.plain-text"
+              ).@count == 1).@count == 1
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.laiwenkang.MoneyUp.Share
+        PRODUCT_NAME: MoneyUpShare
+        TARGETED_DEVICE_FAMILY: "1"
+        GENERATE_INFOPLIST_FILE: false
+        CODE_SIGN_STYLE: Automatic
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        APPLICATION_EXTENSION_API_ONLY: YES
+        SKIP_INSTALL: true
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) MONEYUP_SHARE"
+        CODE_SIGN_ENTITLEMENTS: App/MoneyUpShare/MoneyUpShare.entitlements
 
   MoneyUpUITests:
     type: bundle.ui-testing

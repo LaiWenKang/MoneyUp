@@ -25,18 +25,19 @@ Apple's agreement guidance is at
 
 ## 2. Register the App Group and verify MoneyUp's two identifiers
 
-MoneyUp's widget status sharing is opt-in. The current 0.7.1 candidate uses one
-permanent App Group with an exact three-artifact allowlist: one nonfinancial
+MoneyUp's widget status sharing is opt-in. MoneyUp 0.7.7 uses one
+permanent App Group. Its widget reads one nonfinancial
 language preference, one atomic bounded schema-4 summary `Data` value for Budget
 Status/Smart Overview, and one bounded data-free quick-action ingress JSON file.
 The summary may contain state, a bounded reporting-period token, bounded budget
 and allowance percentages, bounded review and active expense-commitment counts,
 expiry, and a reporting-calendar-derived relative due-day distance. The ingress
 may contain only schema/authority and admission metadata, opaque tokens, and one
-of six closed action values. There is no fourth App Group key or file. Neither
+of six closed action values. Neither
 artifact contains an exact due date, amount, payee, account name, holding,
 symbol, quote, balance, transaction/book/ledger identifier, note, attachment,
-or extracted evidence. The app and widget share only this reviewed group.
+or extracted evidence. The app, widget and share extension share only this reviewed group.
+The separate SharedPaymentInbox-v1 directory holds a public key and at most 12 encrypted review drafts. See SECURITY.md for the handoff contract.
 
 Open **Certificates, Identifiers & Profiles** → **Identifiers**, tap **+**,
 choose **App Groups**, and register:
@@ -48,24 +49,25 @@ choose **App Groups**, and register:
 If the group already exists, verify its exact spelling and reuse it. Do not
 create a second group with a similar name.
 
-Return to **Identifiers** and open MoneyUp's two existing explicit **App IDs**
-of type **App**. If either is genuinely missing on a replacement team, register
+Return to **Identifiers** and open MoneyUp's three explicit **App IDs**
+of type **App**. If an identifier is missing, register
 that exact ID before continuing:
 
 | Description | Bundle ID |
 |---|---|
 | MoneyUp | `com.laiwenkang.MoneyUp` |
 | MoneyUp Widget | `com.laiwenkang.MoneyUp.Widget` |
+| MoneyUp Share | `com.laiwenkang.MoneyUp.Share` |
 
 For each App ID, open **Edit**, enable **App Groups**, choose **Configure**,
 select only `group.com.laiwenkang.MoneyUp`, continue through **Assign**, and
 save. Keep iCloud, Sign in with Apple, push notifications, and every other
-unused capability disabled. Both App IDs must authorize the same group before
-automatic App Store provisioning can sign the current 0.7.1 candidate.
+unused capability disabled. All three App IDs must authorize the same group before
+automatic App Store provisioning can sign the 0.7.7 candidate.
 
 This capability does not grant the widget access to the SQLCipher database or
-its Keychain key. Source validation restricts both entitlement files to this
-single App Group, and the signed-release workflow independently checks the app
+its Keychain key. Source validation restricts all three entitlement files to this
+single App Group, and the signed-release workflow independently checks the app, share extension
 and widget provisioning profiles and signed entitlements.
 
 Apple's identifier instructions are at

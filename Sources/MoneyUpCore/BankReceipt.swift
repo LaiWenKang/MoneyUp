@@ -21,9 +21,9 @@ enum BankReceipt {
         "转账成功", "转账金额", "转账失败", "轉帳成功", "轉帳金額", "轉帳失敗"
     ]
     private static let stopMarkers = [
-        "fail", "unsuccessful", "not successful", "not completed", "pending", "scheduled", "processing",
-        "declined", "rejected", "revers", "refund", "cancel", "in progress", "on hold", "received from",
-        "money received", "payment received", "incoming transfer", "credited to", "not paid",
+        "not approved", "incomplete", "not paid", "not sent", "on hold", "unsuccessful", "fail", "not successful", "not completed", "pending", "scheduled", "processing",
+        "declined", "rejected", "revers", "refund", "cancel", "in progress", "received from",
+        "money received", "payment received", "incoming transfer", "credited to",
         "gagal", "dalam proses", "ditolak", "tidak berjaya", "tertunda", "belum", "diproses", "menunggu", "dijadualkan",
         "dibatalkan", "bayaran balik", "diterima", "退款", "撤销", "撤銷", "取消", "失败", "失敗",
         "待处理", "待處理", "处理中", "處理中", "预约", "預約", "收款成功", "已收款", "转入", "轉入"
@@ -54,7 +54,12 @@ enum BankReceipt {
         let singapore = Parser.containsAny(["paynow", "pay now qr", "sgqr", "sg qr", "fast transfer"], in: text)
         let transfer = Parser.containsAny(transferMarkers, in: text)
             || lines.contains { ["transfer", "pindahan", "pemindahan", "转账", "轉帳"].contains($0.lowercased()) }
-        guard duitNow || singapore || transfer else { return nil }
+        // Some bank apps omit the network name. Require a labelled
+        // merchant and payment outcome, never just a bank logo or name.
+        let labelledPayment = !fields(lines, labels: merchantLabels).isEmpty
+            && Parser.containsAny(["payment successful", "payment completed", "pembayaran berjaya",
+                                   "付款成功", "支付成功", "payment status"], in: text)
+        guard duitNow || singapore || transfer || labelledPayment else { return nil }
         // A payment method footer alone does not turn a normal till receipt into a bank transfer.
         if !transfer, !lines.contains(where: isSuccess), !Parser.containsAny(stopMarkers, in: text),
            Parser.containsAny(["tax invoice", "sales receipt", "subtotal", "sub total"], in: text) {
@@ -72,7 +77,7 @@ enum BankReceipt {
               let amount = amountCandidate(lines, currency: code, confidence: confidence) else {
             return unavailable(.unclearAmount, currency: currency)
         }
-        let merchantRail = (duitNow && text.contains("qr")) || singapore
+        let merchantRail = (duitNow && text.contains("qr")) || singapore || (!duitNow && labelledPayment)
         let transferLanguage = Parser.containsAny(["transfer", "pindahan", "pemindahan", "转账", "轉帳"], in: text)
         let merchant = merchantRail && !transfer && !transferLanguage
             ? merchantCandidate(lines, confidence: confidence) : nil

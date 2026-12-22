@@ -64,7 +64,7 @@ image or receipt bytes and cannot return any financial field or free text. Unava
 cancellation, error, staleness, or an invalid ordinal preserves the exact-rule
 result. No remote model receives a receipt, an amount, or a payee.
 
-The App Group does not change the network guarantee. Its exact allowlist is the
+The App Group does not change the network guarantee. The widget uses the
 non-financial app-language preference, one atomic schema-4 redacted Budget
 Status/Smart Overview value, and one bounded data-free quick-action ingress
 file. The snapshot may contain state, a bounded reporting-period token, bounded
@@ -74,7 +74,7 @@ ingress file may contain only its schema/authority metadata, admission state,
 opaque handoff tokens, and one of six closed action values. Neither artifact may
 contain an exact due date, amount, payee, account name, holding, symbol, quote,
 balance, transaction/book/ledger identifier, note, attachment, or extracted
-evidence. No other App Group key or file is approved. Disabling summaries or
+evidence. Disabling summaries or
 erasing the profile scrubs the summary and known legacy prototype keys;
 authoritative erase/restore boundaries invalidate old quick-action ingress.
 
@@ -257,15 +257,25 @@ implementation does not claim that device result.
 
 ## App Group capability
 
-Both `com.laiwenkang.MoneyUp` and `com.laiwenkang.MoneyUp.Widget` must carry the
+The app, widget and com.laiwenkang.MoneyUp.Share must carry the
 single reviewed entitlement `group.com.laiwenkang.MoneyUp`. The release
 validator rejects other source entitlements. The TestFlight workflow also
-requires both embedded distribution profiles and both signed bundles to carry
+requires all three distribution profiles and signed bundles to carry
 exactly that group before Apple validation or upload. Registering and enabling
 the capability in the Apple Developer account remains an account-holder gate.
-Within that container, the only approved artifacts are the language preference,
-the single schema-4 widget-summary value, and the bounded quick-action ingress
-file; adding any key, file, or field requires a new privacy review and gate.
+The shared container permits the three widget artifacts above and a separate
+SharedPaymentInbox-v1 folder. Its recipient is an uncompressed public key.
+The only other files in that directory are up to 12 UUID-named encrypted
+payment envelopes. They carry a proposed amount and currency, an optional
+merchant and calendar date, the envelope ID and its creation time. The app
+uses Apple's authenticated ECIES implementation with a separate app-only
+Keychain key accessible while unlocked on this device. The share process
+does not receive database or inbox private keys. The folder uses complete
+file protection and is excluded from backup. A draft expires after 24 hours
+and is pruned on the next open. The app checks embedded IDs against filenames,
+requires review in an unlocked book and removes drafts only after confirmed
+save, discard, expiry, key replacement or erase. The inbox cannot prove who
+made a payment. Check the original debit before saving.
 
 ## Reporting a vulnerability
 

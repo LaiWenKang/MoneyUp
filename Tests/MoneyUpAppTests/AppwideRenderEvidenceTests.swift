@@ -135,6 +135,23 @@ final class AppwideRenderEvidenceTests: XCTestCase {
     }
 
     @MainActor
+    func testShareSheetForBothMarkets() async throws {
+        for (rail, amount, merchant, code) in [
+            ("SGQR", "SGD 12.50", "Orchid Cafe", "sg"),
+            ("DuitNow QR", "RM 18.50", "Kopi Corner", "my")
+        ] {
+            let item = try SharedPayment(
+                recognition: [rail, "Payment successful", "Amount: \(amount)", "Merchant: \(merchant)", "Transaction date: 01/12/2026"],
+                now: Date(), calendar: .current
+            )
+            await capture(PaymentShareCard(phase: .ready(item), busy: false, save: { _ in }, close: {})
+                .preferredColorScheme(code == "my" ? .light : .dark), name: "payment-share-\(code)",
+                width: code == "my" ? 375 : 390, height: 480,
+                language: code == "my" ? .simplifiedChinese : .english)
+        }
+    }
+
+    @MainActor
     func testSpendingReviewScreensRenderWithScheduledBillsAndIncome() async throws {
         let (fixture, model, snapshot) = try await makeFixture()
         defer { fixture.removeFiles() }

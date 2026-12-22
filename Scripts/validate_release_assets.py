@@ -2984,8 +2984,12 @@ def validate_privacy_manifest() -> None:
         ROOT / "App" / "MoneyUp",
         ROOT / "App" / "Shared",
     ]
+    app_sources.append(ROOT / "App" / "ReceiptSharing")
     widget_sources = [ROOT / "App" / "MoneyUpWidget", ROOT / "App" / "Shared"]
     manifests = {
+        ROOT / "App" / "MoneyUpShare" / "PrivacyInfo.xcprivacy": (
+            {}, [ROOT / "App" / "MoneyUpShare", ROOT / "App" / "ReceiptSharing"],
+        ),
         ROOT / "App" / "MoneyUp" / "PrivacyInfo.xcprivacy": (
             {
                 USER_DEFAULTS_API: {"CA92.1", "1C8F.1"},
@@ -4565,9 +4569,9 @@ def validate_project_configuration() -> None:
         fail("project.yml must emit dSYMs for release crash diagnosis")
     if "UIColorName: BrandBackground" not in spec:
         fail("the launch screen must use the adaptive non-pure brand background")
-    if spec.count("CODE_SIGN_STYLE: Automatic") != 2:
+    if spec.count("CODE_SIGN_STYLE: Automatic") != 3:
         fail(
-            "MoneyUp and MoneyUpWidget must use automatic signing"
+            "MoneyUp, MoneyUpWidget and MoneyUpShare must use automatic signing"
         )
     if "CODE_SIGN_IDENTITY:" in spec:
         fail(
@@ -4575,6 +4579,7 @@ def validate_project_configuration() -> None:
             "Apple Distribution signing occurs during export"
         )
     entitlement_contract = {
+        "App/MoneyUpShare/MoneyUpShare.entitlements": "App/MoneyUpShare/MoneyUpShare.entitlements",
         "App/MoneyUp/MoneyUp.entitlements": "App/MoneyUp/MoneyUp.entitlements",
         "App/MoneyUpWidget/MoneyUpWidget.entitlements": (
             "App/MoneyUpWidget/MoneyUpWidget.entitlements"
@@ -4586,7 +4591,7 @@ def validate_project_configuration() -> None:
     }
     if discovered_entitlements != set(entitlement_contract):
         fail(
-            "only the reviewed app/widget App Group entitlements may ship: "
+            "only the reviewed app/widget/share App Group entitlements may ship: "
             f"{sorted(discovered_entitlements)}"
         )
     for relative_path, declared_path in entitlement_contract.items():
@@ -5475,6 +5480,7 @@ def validate_testflight_workflow() -> None:
     )
     for declaration in [
         "App/MoneyUpWidget/MoneyUpWidget.entitlements",
+        "App/MoneyUpShare/MoneyUpShare.entitlements",
         '--entitlements "$CLOUD_APP_ENTITLEMENTS"',
         "codesign --force --sign -",
         "codesign --verify",
@@ -5515,6 +5521,7 @@ def validate_testflight_workflow() -> None:
     for declaration in [
         "MoneyUp.app.dSYM",
         "MoneyUpWidget.appex.dSYM",
+        "MoneyUpShare.appex.dSYM",
         '"$ARCHIVE_PATH/dSYMs/$DSYM_NAME"',
     ]:
         if declaration not in debug_symbols_body:

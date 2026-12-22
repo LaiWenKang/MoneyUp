@@ -84,7 +84,15 @@ final class MoneyUpJourneyTests: XCTestCase {
         for attempt in 0..<3 {
             if attempt > 0 {
                 dismissKeyboard(app)
-                if !field.isHittable { bringIntoView(field, in: app) }
+                if !field.isHittable {
+                    bringIntoView(field, in: app)
+                } else if field.frame.maxY > app.frame.height * 0.8 {
+                    // AX sizes can leave a sliver hittable behind the pinned
+                    // Save bar. Centre the actual field before a second tap.
+                    let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.66))
+                    let to = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.39))
+                    from.press(forDuration: 0.05, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.2)
+                }
             }
             field.tap()
             let wait = XCTNSPredicateExpectation(predicate: focused, object: field)

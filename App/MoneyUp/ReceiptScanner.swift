@@ -205,7 +205,11 @@ private final class ReceiptRecognitionOperation: @unchecked Sendable {
 
     /// Around 5 MP is ample for Vision receipt text while avoiding the decode
     /// and OCR cost of modern 12/24/48 MP camera originals.
+    #if MONEYUP_SHARE
+    private static let maximumPixelDimension = 1_600
+    #else
     private static let maximumPixelDimension = 2_600
+    #endif
 
     private static let accurateRecognitionLanguages = ["en-US", "zh-Hans", "zh-Hant"]
 
