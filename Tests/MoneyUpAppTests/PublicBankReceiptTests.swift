@@ -7,43 +7,44 @@ import XCTest
 // These are short layout transcriptions. Real names, numbers and references
 // are unnecessary for classification and must stay out of the fixtures.
 extension SharedPaymentTests {
-    private struct Example {
+    struct Example {
+        let key: String
         let source: String
         let code: String
         let amount: Decimal
         let lines: [String]
     }
 
-    private var completions: [Example] {
+    var completions: [Example] {
         [
-            Example(source: "PayNow simulator", code: "SGD", amount: 50, lines: [
+            Example(key: "simulator", source: "PayNow simulator", code: "SGD", amount: 50, lines: [
                 "PayNow", "TRANSFERRED", "Amount in", "SGD 50.00", "From:", "Savings Account",
                 "To:", "Example", "Comment:", "Share Transfer Details"
             ]),
-            Example(source: "DBS digibank", code: "SGD", amount: 10, lines: [
+            Example(key: "dbs", source: "DBS digibank", code: "SGD", amount: 10, lines: [
                 "Successful", "on 29 Jun 2023 21:00", "Amount in", "SGD 10.00", "From",
                 "DBS Multiplier Account", "To", "Example", "Your Comments", "PayNow Transfer",
                 "Reference No.", "SHARE TRANSFER DETAILS", "MAKE ANOTHER TRANSFER"
             ]),
-            Example(source: "OCBC", code: "SGD", amount: 50, lines: [
+            Example(key: "ocbc", source: "OCBC", code: "SGD", amount: 50, lines: [
                 "You have sent money to", "Example", "Inform recipient", "PayNow name:", "Example",
                 "Amount (SGD)", "50.00", "From", "360 Account", "Purpose of transfer", "Other",
                 "Date of transfer: 17 May 2022, 08:25 AM", "Make another transfer"
             ]),
-            Example(source: "UOB TMRW", code: "SGD", amount: 20, lines: [
+            Example(key: "uob", source: "UOB TMRW", code: "SGD", amount: 20, lines: [
                 "Log out", "Successful", "20.00 SGD", "To", "Example", "From", "UniPlus Account",
                 "Comments", "Transfer - Mobile", "Reference no.", "01 Jul 2021, 11:55 AM", "Back to Home"
             ]),
-            Example(source: "Maybank MAE", code: "MYR", amount: 10, lines: [
+            Example(key: "mae", source: "Maybank MAE", code: "MYR", amount: 10, lines: [
                 "Payment successful", "RM 10.00", "Nasi Lemak", "Reference ID", "Date & time",
                 "Share Receipt", "Done"
             ]),
-            Example(source: "CIMB OCTO", code: "MYR", amount: 90.10, lines: [
+            Example(key: "cimb", source: "CIMB OCTO", code: "MYR", amount: 90.10, lines: [
                 "Successful", "Transaction Summary", "MYR 90.10", "31 Jul 2021 3:52:41 PM", "Reference No.",
                 "To", "Example", "From", "Basic SA with fee", "When", "Today, 31 Jul 2021",
                 "Transfer Method", "DuitNow to Account", "Payment Type", "Fund Transfer", "Done"
             ]),
-            Example(source: "HSBC Malaysia", code: "MYR", amount: 38, lines: [
+            Example(key: "hsbc", source: "HSBC Malaysia", code: "MYR", amount: 38, lines: [
                 "Thank you", "Payment completed", "From", "Statement Savings Account-i", "To", "Example",
                 "Amount", "38.00 MYR", "Recipient reference", "QR PAYMENT", "Other payment details",
                 "Transaction reference", "Make another transfer"
@@ -78,9 +79,8 @@ extension SharedPaymentTests {
     @MainActor
     private func checkPublishedScreens() async throws {
         let bundle = Bundle(for: SharedPaymentTests.self)
-        let completed = ["simulator", "dbs", "ocbc", "uob", "mae", "cimb", "hsbc"]
-        let unfinished = ["simulator-input", "dbs-review", "ocbc-confirm", "uob-review",
-                          "maybank-confirm", "maybank-quote", "hsbc-review"]
+        let completed = completions.map(\.key)
+        let unfinished = unfinishedScreens.map(\.key)
         let expected = Dictionary(uniqueKeysWithValues: zip(completed, completions))
         var available = Set<String>()
         var matched = Set<String>()
@@ -115,17 +115,21 @@ extension SharedPaymentTests {
     }
     #endif
 
+    var unfinishedScreens: [(key: String, lines: [String])] {
+        [
+            ("simulator-input", ["PayNow", "Balance: SGD 100,000", "Amount in", "SGD 50.00", "Transfer Details:"]),
+            ("dbs-review", ["Review Transfer", "Amount in", "SGD 10.00", "PayNow Transfer", "TRANSFER NOW"]),
+            ("ocbc-confirm", ["Confirm Transfer", "PayNow name: Example", "Amount - SGD", "50.00", "Confirm Transfer"]),
+            ("uob-review", ["Review and confirm", "20.00 SGD", "Transfer - Mobile", "Confirm"]),
+            ("maybank-confirm", ["PAYNOW", "TRANSFER TO", "AMOUNT", "SGD 1,001.00", "SERVICE FEE", "SGD 0.00", "CONFIRM"]),
+            ("maybank-quote", ["Overseas", "DuitNow (Malaysia)", "MYR 100", "SGD 30.48", "Processing fee SGD 0.00", "Continue"]),
+            ("hsbc-review", ["Review", "Cancel", "From", "To NRIC", "Amount 1.00 MYR", "Payee reference", "Date Today"])
+        ]
+    }
+
     func testPublicReviewAndQuoteScreensDoNotRepresentCompletedTransfers() {
-        for rows in [
-            ["PayNow", "Balance: SGD 100,000", "Amount in", "SGD 50.00", "Transfer Details:"],
-            ["Review Transfer", "Amount in", "SGD 10.00", "PayNow Transfer", "TRANSFER NOW"],
-            ["Confirm Transfer", "PayNow name: Example", "Amount - SGD", "50.00", "Confirm Transfer"],
-            ["Review and confirm", "20.00 SGD", "Transfer - Mobile", "Confirm"],
-            ["PAYNOW", "TRANSFER TO", "AMOUNT", "SGD 1,001.00", "SERVICE FEE", "SGD 0.00", "CONFIRM"],
-            ["Overseas", "DuitNow (Malaysia)", "MYR 100", "SGD 30.48", "Processing fee SGD 0.00", "Continue"],
-            ["Review", "Cancel", "From", "To NRIC", "Amount 1.00 MYR", "Payee reference", "Date Today"]
-        ] {
-            XCTAssertThrowsError(try readPublicSample(rows))
+        for screen in unfinishedScreens {
+            XCTAssertThrowsError(try readPublicSample(screen.lines), screen.key)
         }
     }
 

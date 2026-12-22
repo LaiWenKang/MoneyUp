@@ -33,3 +33,11 @@ tesseract /path/to/new-sample-directory/dbs.png stdout --psm 6
 ```
 
 Use page segmentation modes 3 and 6 separately on each completion. Preserve each mode's output without filling in missing text. The illustrative source material may contain identifiers. Keep it out of version control, CI artifacts and diagnostic logs.
+
+## Offline image and PDF regression
+
+The test-only [PaymentRows](../Tests/MoneyUpAppTests/PaymentRows) files retain text regions from the above teaching materials at their original pixel positions. Only reviewed rectangles are copied onto a blank canvas. Names, identifiers, reference numbers, branding and unrelated controls are excluded. The rows- prefix distinguishes these excerpts from the full images. They are never included in the app or extension.
+
+To audit them, fetch the pinned public editions into a fresh directory using the script above. Run **bash Scripts/extract_receipt_rows.sh /path/to/new-sample-directory /path/to/new-output** with ImageMagick. Inspect every region before accepting any source or coordinate change. Never use real customer screenshots.
+
+SharedPaymentTests.testPaymentRowsThroughImagesAndPDFs sends each case through the file provider three times. The PNG uses the extracted rows, the scan embeds the rows in an image-only PDF, and the text PDF uses the anonymized transcription. The PDFs are generated tests. No production bank exports are implied. The manual short-screen workflow runs the same test with the share extension's resolution limits, even without network access to guide sites. The optional full-image measurement stays separate.
