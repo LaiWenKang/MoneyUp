@@ -31,7 +31,17 @@ final class SharedPaymentTests: XCTestCase {
             let generic = try parse(["Payment successful", "Merchant: " + shop, "Amount: " + code + " 7.20"])
             XCTAssertEqual(generic.merchant, shop)
             XCTAssertEqual(generic.money.currency.value, code)
+            for label in ["实付 ", "實付金額：", "实付"] {
+                let rows = ["支付成功", label + code + " 23.45", "商户：星河餐厅",
+                            "账户余额 " + code + " 9876.54", "交易编号：4829103756"]
+                let item = try parse(rows)
+                XCTAssertEqual(item.money.amount, 23.45)
+                XCTAssertEqual(item.money.currency.value, code)
+                XCTAssertEqual(item.merchant, "星河餐厅")
+                XCTAssertThrowsError(try parse(rows + ["冲正"]))
+            }
         }
+        XCTAssertThrowsError(try parse(["Cafe", "Receipt", "Total SGD 12.50"]))
         XCTAssertEqual(try parse(my).merchant, "Kopi Corner")
         XCTAssertEqual(try parse(sg).merchant, "Orchid Cafe")
         XCTAssertThrowsError(try parse(["SGQR", "Successful", "Amount: MYR 5.00"]))

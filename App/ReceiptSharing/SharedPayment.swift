@@ -13,10 +13,10 @@ struct SharedPayment: Identifiable, Codable, Equatable, Sendable {
     init(recognition: ReceiptRecognitionResult, now: Date, calendar: Calendar) throws {
         guard !recognition.requiresExplicitReview, recognition.lines.count <= 100,
               recognition.lines.reduce(0, { $0 + $1.utf8.count }) <= 12_000 else { throw Problem.tooLarge }
-        let result = ReceiptTextParser.analyze(
-            fromLines: recognition.lines, now: now, calendar: calendar, prefersDayFirst: true,
+        guard let result = ReceiptTextParser.analyzeSharedPayment(
+            fromLines: recognition.lines, now: now, calendar: calendar,
             ocrConfidence: recognition.meanConfidence, ocrLineConfidences: recognition.lineConfidences
-        )
+        ) else { throw Problem.unsupported }
         switch result.bankReview {
         case .unconfirmed: throw Problem.status
         case .unclearAmount: throw Problem.amount

@@ -41,7 +41,7 @@ enum BankReceipt {
         "transaction amount", "transfer amount", "payment amount", "amount paid", "amount transferred",
         "total amount", "amount", "jumlah pembayaran", "jumlah bayaran", "jumlah pindahan",
         "amaun pindahan", "amaun transaksi", "jumlah transaksi", "jumlah", "amaun",
-        "交易金额", "交易金額", "支付金额", "支付金額", "付款金额", "付款金額", "转账金额", "轉帳金額", "金额", "金額"
+        "实付金额", "實付金額", "实付", "實付", "交易金额", "交易金額", "支付金额", "支付金額", "付款金额", "付款金額", "转账金额", "轉帳金額", "金额", "金額"
     ]
     private static let merchantLabels = [
         "merchant name", "merchant", "nama peniaga", "peniaga", "商户名称", "商戶名稱", "商家名称", "商家", "商户", "商戶"
@@ -49,7 +49,7 @@ enum BankReceipt {
 
     static func read(
         _ input: Parser.CleanedReceiptInput, now: Date, calendar: Calendar,
-        prefersDayFirst: Bool, requiresReview: Bool
+        prefersDayFirst: Bool, requiresReview: Bool, fromPaymentShare: Bool = false
     ) -> ReceiptParseResult? {
         let lines = input.lines
         let text = lines.joined(separator: " ").lowercased()
@@ -58,9 +58,9 @@ enum BankReceipt {
         let singapore = fast || Parser.containsAny(["paynow", "pay now qr", "sgqr", "sg qr"], in: text)
         let transfer = fast || Parser.containsAny(transferMarkers, in: text)
             || lines.contains { ["transfer", "pindahan", "pemindahan", "转账", "轉帳"].contains($0.lowercased()) }
-        // Some bank apps omit the network name. Require a labelled
-        // merchant and payment outcome, never just a bank logo or name.
-        let labelledPayment = !fields(lines, labels: merchantLabels).isEmpty
+        // A generic payment with no network name is also common on a shop
+        // receipt. Only the dedicated share action opts in to this format.
+        let labelledPayment = fromPaymentShare && !fields(lines, labels: merchantLabels).isEmpty
             && Parser.containsAny(["payment successful", "payment completed", "pembayaran berjaya",
                                    "付款成功", "支付成功", "payment status"], in: text)
         guard duitNow || singapore || transfer || labelledPayment else { return nil }
@@ -131,7 +131,9 @@ enum BankReceipt {
             let lower = line.lowercased()
             guard let label = labels.first(where: { lower.hasPrefix($0) }) else { continue }
             let suffix = line.dropFirst(label.count)
-            guard suffix.isEmpty || suffix.first.map({ " :：".contains($0) }) == true else { continue }
+            let adjacentCurrency = label.last?.isASCII == false
+                && ["RM", "MYR", "SGD", "S$"].contains { suffix.uppercased().hasPrefix($0) }
+            guard suffix.isEmpty || adjacentCurrency || suffix.first.map({ " :：".contains($0) }) == true else { continue }
             let value = suffix.trimmingCharacters(in: CharacterSet(charactersIn: ":： "))
             if value.isEmpty, lines.indices.contains(index + 1) {
                 values.append(lines[index + 1])
@@ -167,6 +169,23 @@ enum BankReceipt {
         return Parser.candidate(
             value: name, score: 110, parserConfidence: .high,
             evidence: [.explicitMerchantLabel], ocrConfidence: confidence
+        )
+    }
+}
+
+extension ReceiptTextParser {
+    /// A share must be recognized as a payment. Never fall back to a shop
+    /// receipt's general ranking of totals, prices, balances or references.
+    public static func analyzeSharedPayment(
+        fromLines lines: [String], now: Date, calendar: Calendar,
+        ocrConfidence: Float?, ocrLineConfidences: [Float]?
+    ) -> ReceiptParseResult? {
+        let input = cleanedInput(
+            lines: lines, ocrConfidence: ocrConfidence, lineConfidences: ocrLineConfidences
+        )
+        return BankReceipt.read(
+            input, now: now, calendar: calendar, prefersDayFirst: true,
+            requiresReview: false, fromPaymentShare: true
         )
     }
 }

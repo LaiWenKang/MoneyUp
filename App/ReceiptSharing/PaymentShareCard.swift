@@ -25,9 +25,13 @@ struct PaymentShareCard: View {
                 Text(verbatim: "MoneyUp").font(.headline)
                 Spacer()
                 Button(action: close) {
-                    Image(systemName: "xmark.circle.fill").font(.title2).symbolRenderingMode(.hierarchical)
-                        .foregroundStyle(.secondary).frame(width: 44, height: 44)
+                    Image(systemName: "xmark").font(.subheadline.weight(.semibold))
+                        .foregroundStyle(Color(uiColor: .label))
+                        .frame(width: 30, height: 30)
+                        .background(Color(uiColor: .tertiarySystemFill), in: Circle())
+                        .frame(width: 44, height: 44).contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
                 .accessibilityLabel("share.close")
                 .disabled(busy)
             }
@@ -52,9 +56,10 @@ struct PaymentShareCard: View {
             if case let .ready(item) = phase {
                 Button { save(item) } label: {
                     HStack {
-                        if busy { ProgressView().tint(.white) }
+                        if busy { ProgressView().tint(Color(uiColor: .systemBackground)) }
                         else { Label("share.add", systemImage: "tray.and.arrow.down") }
                     }
+                    .foregroundStyle(Color(uiColor: .systemBackground))
                     .font(.headline).frame(maxWidth: .infinity, minHeight: 40)
                 }
                 .buttonStyle(.borderedProminent)
