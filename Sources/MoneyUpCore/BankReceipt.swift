@@ -24,7 +24,15 @@ enum BankReceipt {
         "not approved", "incomplete", "not paid", "not sent", "on hold", "unsuccessful", "fail", "not successful", "not completed", "pending", "scheduled", "processing",
         "declined", "rejected", "revers", "refund", "cancel", "in progress",
         "received", "incoming", "credited to", "not authorised", "not authorized", "not processed",
-        "has expired", "timed out", "unsent", "in review", "awaiting",
+        "has expired", "timed out", "unsent", "in review", "awaiting", "under review", "waiting for approval",
+        "not yet completed", "not made", "not yet paid", "not yet sent", "payment request", "request to pay",
+        "please confirm", "confirm payment", "confirm transfer", "slide to confirm", "swipe to confirm",
+        "swipe to pay", "please approve", "approval required", "authorisation required", "authorization required",
+        "on the way", "will be made", "will be transferred", "will be processed", "being processed",
+        "money added to", "funds credited", "credit advice", "money credited", "credited into", "transfer in progress",
+        "sila sahkan", "sahkan pembayaran", "permintaan bayaran", "pindahan masuk", "dalam semakan",
+        "请确认", "請確認", "确认付款", "確認付款", "待授权", "待授權", "等待批准", "转账申请", "轉帳申請",
+        "已收钱", "已收錢", "收款通知", "转账中", "轉帳中", "待付款", "待支付", "款项已存入", "款項已存入",
         "gagal", "dalam proses", "ditolak", "tidak berjaya", "tertunda", "belum", "diproses", "menunggu", "dijadualkan",
         "dibatalkan", "bayaran balik", "diterima", "dikreditkan", "tidak selesai", "tidak lulus",
         "已到账", "已到賬", "已入账", "已入帳", "未成功", "未完成", "不成功", "未付款", "支付中",
@@ -51,7 +59,11 @@ enum BankReceipt {
         _ input: Parser.CleanedReceiptInput, now: Date, calendar: Calendar,
         prefersDayFirst: Bool, requiresReview: Bool, fromPaymentShare: Bool = false
     ) -> ReceiptParseResult? {
-        let text = input.lines.joined(separator: " ").lowercased()
+        // Normalize only status/network evidence. Never rewrite the numeric
+        // input, for example to turn an OCR guess into a valid digit.
+        let text = input.lines.joined(separator: " ").precomposedStringWithCompatibilityMapping
+            .replacingOccurrences(of: #"\p{Cf}"#, with: "", options: .regularExpression)
+            .lowercased()
         let layout = fromPaymentShare ? ShareLayout.match(input.lines, text: text) : nil
         let lines = layout?.normalize(input.lines) ?? input.lines
         let duitNow = text.contains("duitnow") || text.contains("duit now")
@@ -72,7 +84,7 @@ enum BankReceipt {
         }
         let currency = Parser.currencyEvidence(in: lines)
         let confidence = [input.ocrConfidence, input.lineConfidences?.min()].compactMap { $0 }.min()
-        let unfinished = ["confirm", "confirm transfer", "review transfer", "review and confirm",
+        let unfinished = ["confirm", "review transfer", "review and confirm",
                           "transfer now", "slide to pay", "pay now", "enter sms otp", "enter your pin"]
         let completedPayment = lines.contains { isSuccess($0) || layout?.isCompletion($0) == true }
         guard !requiresReview, !Parser.containsAny(stopMarkers, in: text),
@@ -227,11 +239,41 @@ enum BankReceipt {
         return values
     }
 
+    /// A second unlabelled amount, debit total or original amount could
+    /// represent a different transaction. A clearly labelled balance or fee
+    /// may coexist with a labelled payment, but can never supply its value.
+    private static func hasCompetingFigures(_ lines: [String]) -> Bool {
+        let auxiliary = #"(?i)^(?:(?:available |current |remaining |account )?balance|(?:service |transaction |transfer )?fee|baki(?: tersedia)?|caj(?: perkhidmatan)?|(?:可用|账户|賬戶)?(?:余额|餘額)|手续费|手續費)"#
+        let figure = #"(?<![\d.])(?:\d{1,3}(?:,\d{3})+|\d+)[.,]\d{2}(?![\d.])"#
+        let standalone = #"(?i)^(?:(?:RM|MYR|SGD|S\$)\s*)?[\d.,]+(?:\s*(?:RM|MYR|SGD|S\$))?$"#
+        var figures = 0
+        var awaitingAuxiliary = false
+        for line in lines {
+            let isContinuation = awaitingAuxiliary && line.range(of: standalone, options: .regularExpression) != nil
+            awaitingAuxiliary = false
+            if isContinuation { continue }
+            if let label = line.range(of: auxiliary, options: .regularExpression) {
+                let value = line[label.upperBound...].trimmingCharacters(in: CharacterSet(charactersIn: " :："))
+                if value.isEmpty {
+                    awaitingAuxiliary = true
+                    continue
+                }
+                if value.range(of: standalone, options: .regularExpression) != nil { continue }
+            }
+            if line.range(of: figure, options: .regularExpression) != nil {
+                figures += 1
+                if figures > 1 { return true }
+            }
+        }
+        return false
+    }
+
     private static func amountCandidate(
         _ lines: [String], currency: CurrencyCode, confidence: Float?, layout: ShareLayout?
     ) -> ReceiptCandidate<Decimal>? {
         var values = fields(lines, labels: amountLabels)
         let headlineOnly = layout == .mobileTransfer || layout == .scanAndPay || layout == .duitNowSummary
+        if !headlineOnly, hasCompetingFigures(lines) { return nil }
         if let layout, headlineOnly {
             guard values.isEmpty, let headline = layout.summaryAmount(lines) else { return nil }
             values = [headline]

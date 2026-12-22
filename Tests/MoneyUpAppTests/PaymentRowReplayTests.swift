@@ -34,6 +34,7 @@ extension SharedPaymentTests {
                 } catch let problem as SharedPayment.Problem {
                     let outcome = item == nil ? "blocked" : "missed"
                     print(title + " " + outcome + " " + String(describing: problem))
+                    if item != nil { try await diagnoseRows(data, title: title) }
                     if item != nil && form == .pdf { XCTFail(title + " rejected a text receipt") }
                 } catch ReceiptScannerError.noTextFound {
                     print(title + " unreadable")
@@ -42,6 +43,21 @@ extension SharedPaymentTests {
             }
             XCTAssertEqual(matched, Set(["MYR", "SGD"]), form.rawValue)
         }
+    }
+
+    @MainActor
+    // Only test fixture feature flags are printed, never recognized text.
+    private func diagnoseRows(_ data: Data, title: String) async throws {
+        let output = try await ReceiptDocumentReader.recognize(data)
+        let evidence = output.lines.map { row -> String in
+            let value = row.lowercased()
+            for field in ["successful", "transferred", "amount in", "amount", "paynow", "sgd", "transfer"] {
+                if value.contains(field) { return field.replacingOccurrences(of: " ", with: "_") }
+            }
+            return value.contains(".00") ? "digits" : "other"
+        }
+        let scores = output.lineConfidences?.map { Int($0 * 100) } ?? []
+        print("Receipt diagnostics " + title + " \(evidence) \(scores)")
     }
 
     @MainActor
@@ -83,5 +99,64 @@ extension SharedPaymentTests {
             return nil
         }
         return try await PaymentShareReader.read([provider])
+    }
+
+    @MainActor
+    func testShareRefusesStalePDFTextAndMultiplePages() async throws {
+        let page = CGRect(x: 0, y: 0, width: 768, height: 512)
+        for (network, code) in [("PayNow", "SGD"), ("DuitNow QR", "MYR")] {
+            let approved = [network, "Payment successful", "Amount: \(code) 12.50"]
+            func drawRows(_ lines: [String]) {
+                for (index, line) in lines.enumerated() {
+                    (line as NSString).draw(
+                        at: CGPoint(x: 42, y: CGFloat(42 + 82 * index)),
+                        withAttributes: [.font: UIFont.systemFont(ofSize: 38), .foregroundColor: UIColor.black]
+                    )
+                }
+            }
+            // The old text remains selectable under a newer scanned page.
+            // The two sources must agree before a payment can be reviewed.
+            for (name, visible) in [
+                ("same", approved),
+                ("different", [network, "Payment successful", "Amount: \(code) 85.00"]),
+                ("pending", [network, "Pending", "Amount: \(code) 12.50"]),
+                ("multipage", approved)
+            ] {
+                let format = UIGraphicsImageRendererFormat()
+                format.scale = 1
+                format.opaque = true
+                let scan = UIGraphicsImageRenderer(bounds: page, format: format).image { _ in
+                    UIColor.white.setFill()
+                    UIRectFill(page)
+                    drawRows(visible)
+                }
+                let data = UIGraphicsPDFRenderer(bounds: page).pdfData { context in
+                    context.beginPage()
+                    drawRows(approved)
+                    scan.draw(in: page)
+                    if name == "multipage" {
+                        context.beginPage()
+                        drawRows([network, "Pending"])
+                    }
+                }
+                if name != "multipage" {
+                    let layer = try XCTUnwrap(ReceiptDocumentReader.paymentPage(data)?.embeddedRows)
+                    XCTAssertTrue(layer.contains { $0.contains("12.50") })
+                }
+                do {
+                    let result = try await readPaymentFile(data, type: .pdf)
+                    XCTAssertEqual(name, "same", network)
+                    XCTAssertEqual(result.money.currency.value, code)
+                    XCTAssertEqual(result.money.amount, 12.50)
+                } catch let problem as SharedPayment.Problem {
+                    switch name {
+                    case "pending": XCTAssertEqual(problem, .status)
+                    case "different": XCTAssertEqual(problem, .amount)
+                    case "multipage": XCTAssertEqual(problem, .unsupported)
+                    default: XCTFail("Matching \(network) PDF rejected")
+                    }
+                }
+            }
+        }
     }
 }

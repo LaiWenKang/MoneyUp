@@ -78,6 +78,30 @@ enum ReceiptDocumentReader {
         }.value
     }
 
+    /// The share action accepts one page only. Keep all embedded rows
+    /// separate from what the user can see. A stale text layer must not
+    /// silently replace the pixels of a newer or unfinished transaction.
+    struct PaymentPage: Sendable {
+        let bitmap: Data
+        let embeddedRows: [String]?
+    }
+
+    static func paymentPage(_ data: Data) throws -> PaymentPage? {
+        try Task.checkCancellation()
+        guard let document = PDFDocument(data: data), !document.isEncrypted, !document.isLocked,
+              document.pageCount == 1, let page = document.page(at: 0),
+              page.numberOfCharacters <= 12_000 else { return nil }
+        // Read the entire page here. The general receipt reader may sample
+        // the first and last rows of long documents, which could omit a veto.
+        let embedded = rows(from: extractedLines(on: page, lineLimit: 12_000))
+        guard embedded.count <= 100, embedded.allSatisfy({ $0.utf8.count <= maximumLineCharacters }) else {
+            return nil
+        }
+        try Task.checkCancellation()
+        guard let image = renderedPage(page), let bitmap = jpegData(from: image) else { return nil }
+        return PaymentPage(bitmap: bitmap, embeddedRows: hasUsableText(embedded) ? embedded : nil)
+    }
+
     // MARK: Reading
 
     private static func readPDF(_ data: Data) throws -> PDFReading {
@@ -168,7 +192,9 @@ enum ReceiptDocumentReader {
 
     // MARK: Embedded text
 
-    private static func extractedLines(on page: PDFPage) -> [ExtractedLine] {
+    private static func extractedLines(
+        on page: PDFPage, lineLimit: Int = maximumLineCharacters
+    ) -> [ExtractedLine] {
         guard page.numberOfCharacters > 0,
               page.numberOfCharacters <= maximumCharactersPerPage else { return [] }
         let box = page.bounds(for: .cropBox)
@@ -176,7 +202,7 @@ enum ReceiptDocumentReader {
         return selection.selectionsByLine().compactMap { line in
             guard let text = line.string, !text.isEmpty else { return nil }
             return ExtractedLine(
-                text: String(text.prefix(maximumLineCharacters)),
+                text: String(text.prefix(lineLimit)),
                 bounds: displayBounds(
                     of: line.bounds(for: page),
                     in: box,

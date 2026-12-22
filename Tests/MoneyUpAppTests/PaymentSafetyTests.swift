@@ -1,0 +1,46 @@
+import Foundation
+@testable import MoneyUp
+import MoneyUpCore
+import XCTest
+
+extension SharedPaymentTests {
+    private func review(_ lines: [String]) throws -> SharedPayment {
+        try SharedPayment(recognition: ReceiptRecognitionResult(lines: lines), now: Date(),
+                          calendar: FinancialPeriodBoundary.gregorianCalendar())
+    }
+
+    func testPaymentInstructionsAndIncomingTransfersOverrideSuccess() {
+        let stops = [
+            "Please confirm payment", "Slide to confirm", "Swipe to pay", "Authorisation required",
+            "Request to pay", "Payment request", "Please approve this transaction",
+            "Transfer is on the way", "Payment will be made on 30 Dec", "Waiting for approval",
+            "Transaction status: Under review", "Not yet completed", "Payment not made",
+            "Money added to your account", "Funds credited", "Credit advice",
+            "Sila sahkan pembayaran", "Permintaan bayaran", "Pindahan masuk", "Dalam semakan",
+            "请确认付款", "請確認付款", "待授权", "待授權", "等待批准", "转账申请", "轉帳申請",
+            "已收钱", "已收錢", "收款通知", "转账中", "轉帳中",
+            "Pen\u{200b}ding", "Trans\u{00ad}fer failed", "Ｐｅｎｄｉｎｇ"
+        ]
+        for (rail, code) in [("PayNow", "SGD"), ("DuitNow QR", "MYR")] {
+            let base = [rail, "Payment successful", "Amount: \(code) 12.50", "Merchant: Example"]
+            for stop in stops {
+                XCTAssertThrowsError(try review(base + [stop]), rail + " " + stop)
+            }
+            XCTAssertThrowsError(try review(base + ["Please", "confirm payment"]))
+        }
+    }
+
+    func testAmbiguousDebitsNeverOverrideThePaymentAmount() throws {
+        for (rail, code) in [("PayNow", "SGD"), ("DuitNow QR", "MYR")] {
+            let base = [rail, "Payment successful", "Merchant: Example", "Amount: \(code) 12.50"]
+            for extra in ["\(code) 99.99", "99.99 \(code)", "Total debited: \(code) 99.99",
+                          "Original amount \(code) 99.99", "Jumlah didebitkan: \(code) 99.99",
+                          "实际扣款 \(code) 99.99", "實際扣款 \(code) 99.99"] {
+                XCTAssertThrowsError(try review(base + [extra]), extra)
+            }
+            let supported = ["Available balance", code + " 544.76", "Fee: " + code + " 0.00"]
+            XCTAssertEqual(try review(base + supported).money.amount, 12.50)
+            XCTAssertEqual(try review(base + ["Receipt details", "No further action required"]).money.amount, 12.50)
+        }
+    }
+}

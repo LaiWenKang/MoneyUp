@@ -146,6 +146,7 @@ jobs:
             -parallel-testing-enabled NO \
             -only-testing:MoneyUpTests/SharedPaymentTests/testPublicCompletionScreensKeepPersonalAndUnlabelledNamesOutOfExpenses \
             -only-testing:MoneyUpTests/SharedPaymentTests/testPaymentRowsThroughImagesAndPDFs \
+            -only-testing:MoneyUpTests/SharedPaymentTests/testShareRefusesStalePDFTextAndMultiplePages \
             "SWIFT_ACTIVE_COMPILATION_CONDITIONS=$flags" \
             SWIFT_TREAT_WARNINGS_AS_ERRORS=YES CODE_SIGNING_ALLOWED=NO test | tee "$RUNNER_TEMP/replay.log"
           grep -E 'Payment rows (png|scan|pdf) [a-z-]+ (accepted|missed|blocked|unreadable)' "$RUNNER_TEMP/replay.log" > "$RUNNER_TEMP/rows"

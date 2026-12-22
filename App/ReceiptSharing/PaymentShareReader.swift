@@ -1,6 +1,6 @@
 import Foundation
 import MoneyUpCore
-import PDFKit
+import ImageIO
 import UniformTypeIdentifiers
 
 /// The provider's temporary URL is only valid inside the completion handler.
@@ -57,19 +57,41 @@ enum PaymentShareReader {
 
     static func analyze(_ data: Data, isText: Bool) async throws -> SharedPayment {
         guard !data.isEmpty, data.count <= maximumBytes else { throw Problem.tooLarge }
-        let result: ReceiptRecognitionResult
+        let now = Date()
+        let calendar = FinancialPeriodBoundary.gregorianCalendar()
+        func payment(_ result: ReceiptRecognitionResult) throws -> SharedPayment {
+            try Task.checkCancellation()
+            return try SharedPayment(recognition: result, now: now, calendar: calendar)
+        }
         if isText {
             guard data.count <= 12_000, let string = String(data: data, encoding: .utf8) else { throw Problem.tooLarge }
             let lines = string.split(whereSeparator: \.isNewline).map(String.init)
-            result = ReceiptRecognitionResult(lines: lines)
-        } else {
-            if ReceiptAttachmentMediaType.detected(from: data) == .pdf {
-                guard let document = PDFDocument(data: data), !document.isEncrypted, document.pageCount == 1
-                else { throw Problem.unsupported }
-            }
-            result = try await ReceiptDocumentReader.recognize(data)
+            return try payment(ReceiptRecognitionResult(lines: lines))
         }
-        try Task.checkCancellation()
-        return try SharedPayment(recognition: result, now: Date(), calendar: FinancialPeriodBoundary.gregorianCalendar())
+        if ReceiptAttachmentMediaType.detected(from: data) == .pdf {
+            let work = Task.detached(priority: .userInitiated) { try ReceiptDocumentReader.paymentPage(data) }
+            let page = try await withTaskCancellationHandler {
+                try await work.value
+            } onCancel: {
+                work.cancel()
+            }
+            guard let page else { throw Problem.unsupported }
+            let embedded = try page.embeddedRows.map { try payment(ReceiptRecognitionResult(lines: $0)) }
+            let visible = try await ReceiptScanner.recognize(inImageData: page.bitmap)
+            let result = try payment(visible)
+            // A scan has no text layer. When both representations exist,
+            // require the same confirmed amount and currency. Only allow
+            // visible fields into the review sheet.
+            if let embedded, embedded.money != result.money { throw Problem.amount }
+            return result
+        }
+        // ImageIO can open animated images, multi-page documents and PDFs
+        // disguised as images. Never silently take just the first frame.
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil),
+              CGImageSourceGetCount(source) == 1,
+              let sourceType = CGImageSourceGetType(source),
+              UTType(sourceType as String)?.conforms(to: .image) == true else { throw Problem.unsupported }
+        let visible = try await ReceiptScanner.recognize(inImageData: data)
+        return try payment(visible)
     }
 }
