@@ -73,8 +73,19 @@ extension DashboardView {
             MoneyUpCard(isHero: true) {
                 VStack(alignment: .leading, spacing: 7) {
                     Label {
-                        Text(daily == nil ? hero.title : LocalizedStringKey("today.hero.daily_budget"))
-                            .foregroundStyle(hero.isOver ? Color.moneyUpDanger : Color.primary)
+                        if daily == nil {
+                            Text(hero.title)
+                                .foregroundStyle(hero.isOver ? Color.moneyUpDanger : Color.primary)
+                        } else {
+                            // Fit the phrase as a whole or use the shorter
+                            // caption. Never hyphenate it beside the icon.
+                            ViewThatFits(in: .horizontal) {
+                                Text("today.hero.daily_budget").fixedSize(horizontal: true, vertical: true)
+                                Text("today.hero.today_share").lineLimit(1).minimumScaleFactor(0.75)
+                            }
+                            .foregroundStyle(Color.primary)
+                            .accessibilityLabel(Text("today.hero.daily_budget"))
+                        }
                     } icon: {
                         Image(systemName: daily == nil
                               ? (hero.isOver ? "exclamationmark.circle.fill" : "leaf.fill") : "sun.max.fill")
