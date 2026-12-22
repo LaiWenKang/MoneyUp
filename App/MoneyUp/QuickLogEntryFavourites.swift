@@ -149,7 +149,7 @@ struct QuickLogFavouritesStrip: View {
 
     var body: some View {
         if isVisible {
-            // One compact row at the top of the amount card: no header, no
+            // One compact row inside the amount card: no header, no
             // extra section, so Log keeps its height.
             ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {

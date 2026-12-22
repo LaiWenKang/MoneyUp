@@ -267,11 +267,13 @@ public struct HistoryQuery: Equatable, Sendable {
             }
             if !hasMatchingCategoryPosting { return false }
         }
-        guard FinancialPeriodBoundary.contains(
-            entry.originContext.attributedDate(in: calendar) ?? entry.occurredAt,
-            start: startDate,
-            endExclusive: endDateExclusive
-        ) else { return false }
+        if startDate != nil || endDateExclusive != nil {
+            guard FinancialPeriodBoundary.contains(
+                entry.originContext.attributedDate(in: calendar) ?? entry.occurredAt,
+                start: startDate,
+                endExclusive: endDateExclusive
+            ) else { return false }
+        }
 
         if minimumAmount != nil || maximumAmount != nil {
             let amounts = userFacingAmounts(in: entry, accountsByID: accountsByID)
@@ -291,11 +293,17 @@ public struct HistoryQuery: Equatable, Sendable {
                 locale: locale
             ) != nil
         }
-        let textValues = [entry.payee, entry.note].compactMap { $0 }
-            + entry.postings.flatMap { pathNames(of: $0.accountID, accountsByID: accountsByID) }
-        let structuredMatch = textValues.contains { includes($0, search.textQuery) }
-            || search.amountForms(of: entry).contains { includes($0, search.amountQuery) }
-        return structuredMatch || attachmentMatchedEntryIDs?.contains(entry.id) == true
+        // Attachment hits still pass every structural filter above. Match
+        // inexpensive fields first and never format money for a text hit.
+        if attachmentMatchedEntryIDs?.contains(entry.id) == true { return true }
+        if let payee = entry.payee, includes(payee, search.textQuery) { return true }
+        if let note = entry.note, includes(note, search.textQuery) { return true }
+        for posting in entry.postings {
+            if search.matchesPath(posting.accountID, names: {
+                pathNames(of: posting.accountID, accountsByID: accountsByID)
+            }) { return true }
+        }
+        return search.matchesAmount(in: entry)
     }
 
     /// An account's name and its parents' ("Groceries", "Food"): rows show a
@@ -380,7 +388,10 @@ final class HistorySearchPass {
     private let locale: Locale
     private let flexibleFormatter: NumberFormatter
     private var displayFormatters: [CurrencyCode: [NumberFormatter]] = [:]
-    private var formsByKey: [Key: [String]] = [:]
+    // Both caches live for just one page and one query. Never share them
+    // across books, account changes, currencies, locales or search text.
+    private var amountMatches: [Key: Bool] = [:]
+    private var pathMatches: [UUID: Bool] = [:]
 
     init(searchText: String, locale: Locale) {
         textQuery = Self.normalizedSpaces(searchText.trimmingCharacters(in: .whitespacesAndNewlines))
@@ -394,20 +405,28 @@ final class HistorySearchPass {
         flexibleFormatter.maximumFractionDigits = 16
     }
 
-    /// Every written form of the entry's amounts, each amount once.
-    func amountForms(of entry: JournalEntry) -> [String] {
-        var forms: [String] = []
-        var seen: Set<Key> = []
-        for posting in entry.postings {
-            let key = Key(amount: abs(posting.money.amount), currency: posting.money.currency)
-            guard seen.insert(key).inserted else { continue }
-            forms += self.forms(for: key)
+    func matchesPath(_ id: UUID, names: () -> [String]) -> Bool {
+        if let match = pathMatches[id] { return match }
+        let match = names().contains {
+            $0.range(of: textQuery, options: [.caseInsensitive, .diacriticInsensitive], locale: locale) != nil
         }
-        return forms
+        pathMatches[id] = match
+        return match
+    }
+
+    func matchesAmount(in entry: JournalEntry) -> Bool {
+        entry.postings.contains { posting in
+            let key = Key(amount: abs(posting.money.amount), currency: posting.money.currency)
+            if let match = amountMatches[key] { return match }
+            let match = forms(for: key).contains {
+                $0.range(of: amountQuery, options: [.caseInsensitive, .diacriticInsensitive], locale: locale) != nil
+            }
+            amountMatches[key] = match
+            return match
+        }
     }
 
     private func forms(for key: Key) -> [String] {
-        if let cached = formsByKey[key] { return cached }
         let number = NSDecimalNumber(decimal: key.amount)
         let code = key.currency.value
         var forms = [number.stringValue + " " + code]
@@ -425,9 +444,7 @@ final class HistorySearchPass {
                 }
             }
         }
-        let normalized = forms.map(Self.normalizedSpaces)
-        formsByKey[key] = normalized
-        return normalized
+        return forms.map(Self.normalizedSpaces)
     }
 
     /// Grouped and plain numbers (in that order), then the currency forms a

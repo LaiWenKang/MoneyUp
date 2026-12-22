@@ -465,6 +465,10 @@ final class Audit1074RegressionTests: XCTestCase {
         let hero = try XCTUnwrap(PinnedRemainingHero.make([everyday, lifestyle]))
         XCTAssertEqual(hero.remaining.amount, 400)
         XCTAssertEqual(hero.today?.amount, 40)
+        let tooLarge = try pinned("Incorrect", left: 5, purpose: .flexible, daily: 6)
+        XCTAssertNil(try XCTUnwrap(PinnedRemainingHero.make([everyday, tooLarge])).today)
+        let exhausted = try pinned("Exhausted", left: 0, purpose: .flexible, daily: 0)
+        XCTAssertNil(try XCTUnwrap(PinnedRemainingHero.make([everyday, exhausted])).today)
 
         // Lifestyle is S$200 over: S$30 a day for ten days would overspend
         // the pinned set, whose honest remainder is only S$100.

@@ -486,6 +486,7 @@ struct QuickLogEntryView: View {
     @State var lastSavedCategoryID: UUID?
     @State var lastSavedFavouriteCandidate: QuickLogFavourite?
     @State var isNamingFavourite = false
+    @State var expandedSaveID: UUID?
     @State var captureSuggestionResult: CaptureSuggestionResult?
     @State var captureSuggestionTask: Task<Void, Never>?
     @State var captureSuggestionGeneration = 0

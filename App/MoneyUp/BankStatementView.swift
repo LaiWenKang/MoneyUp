@@ -271,6 +271,7 @@ struct BankEntrySeed: Sendable, Identifiable {
     let kind: QuickLogKind
     let statement: BankStatement.Row?
     let payment: SharedPayment?
+    let paymentBookRevision: UInt64?
     let onSaved: (@MainActor @Sendable () -> Void)?
 
     init(row: BankStatement.Row, account: LedgerAccount, kind: QuickLogKind) {
@@ -278,11 +279,13 @@ struct BankEntrySeed: Sendable, Identifiable {
         self.account = account
         self.kind = kind
         payment = nil
+        paymentBookRevision = nil
         onSaved = nil
     }
 
-    init(payment: SharedPayment, account: LedgerAccount, kind: QuickLogKind,
+    init(payment: SharedPayment, account: LedgerAccount, kind: QuickLogKind, bookRevision: UInt64,
          onSaved: @escaping @MainActor @Sendable () -> Void) {
+        paymentBookRevision = bookRevision
         self.payment = payment
         self.account = account
         self.kind = kind

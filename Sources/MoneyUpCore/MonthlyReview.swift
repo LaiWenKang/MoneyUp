@@ -39,6 +39,12 @@ public struct MonthlyReview: Sendable {
     public let totals: [WeeklyMovement]
     public let categories: [Category]
     public let possibleRepeats: Int
+    private let repeatCounts: [CurrencyCode: Int]
+
+    public func possibleRepeats(in currency: CurrencyCode?) -> Int {
+        guard let currency else { return possibleRepeats }
+        return repeatCounts[currency, default: 0]
+    }
 
     /// Input arrays must already be scoped by the ledger's financial day keys.
     public init(current: [JournalEntry], previous: [JournalEntry], accounts: [LedgerAccount]) throws {
@@ -75,7 +81,7 @@ public struct MonthlyReview: Sendable {
             return $0.id < $1.id
         }
         var seen = Set<RepeatKey>()
-        var repeats = 0
+        var repeats: [CurrencyCode: Int] = [:]
         for entry in current where entry.kind == .expense {
             guard let payee = entry.payee?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased(),
                   !payee.isEmpty else { continue }
@@ -86,8 +92,9 @@ public struct MonthlyReview: Sendable {
             let key = RepeatKey(day: entry.originContext.dayKey, payee: payee,
                                 source: Key(account: source.accountID, currency: source.money.currency),
                                 amount: source.money.amount)
-            if !seen.insert(key).inserted { repeats += 1 }
+            if !seen.insert(key).inserted { repeats[source.money.currency, default: 0] += 1 }
         }
-        possibleRepeats = repeats
+        repeatCounts = repeats
+        possibleRepeats = repeats.values.reduce(0, +)
     }
 }

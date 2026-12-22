@@ -694,7 +694,9 @@ W3_PATH_TYPE_DIGESTS: tuple[tuple[str, str, str, str], ...] = (
     # present the existing transaction editor. QuickLogFormPresentation groups form styling
     # and sheet state to bound SwiftUI depth. Typed inputs and assistance are unchanged.
     # Re-pinned 2026-12-20: stack saved actions at XXL and keep Undo at its full width on iPhone SE.
-    ("App/MoneyUp/QuickLogEntryChrome.swift", "extension", "QuickLogEntryView", "0f071fe0e9ce1cb83c84a478bc42fe77ea6dd81c558494687136ceecb8b40a38"),
+    # Re-pinned 2026-12-22: keep Undo visible, disclose saved actions on demand,
+    # and pause dismissal while interacting. No input or model changes.
+    ("App/MoneyUp/QuickLogEntryChrome.swift", "extension", "QuickLogEntryView", "b9e2aadb6f274a43dc400bd8608193f53bb5037410a35af62484fd8eacc946a1"),
     (
         "App/MoneyUp/QuickLogEntryBody.swift",
         "extension",
@@ -716,8 +718,9 @@ W3_PATH_TYPE_DIGESTS: tuple[tuple[str, str, str, str], ...] = (
         # money-changing choice); transfers are unchanged; the prepaid-funding anchor stays outside;
         # same bindings, options and edit marks (account picker shared as sourceAccountPicker).
         # Re-pinned 2026-12-20: pass the existing save state to LogSaveBar. Typed input and assistance are unchanged.
-    # Re-pinned 2026-12-21: A new, dismissible statement sheet applies a reviewed row once after defaults.
-        "a284d4692738ad39f8fb8ebcc2656bfea7463eb51fd90f6e88a3e1e7cf4dc4b0",
+        # Re-pinned 2026-12-21: A new, dismissible statement sheet applies a reviewed row once after defaults.
+        # Re-pinned 2026-12-22: the empty favourites strip follows the amount, with unchanged bindings.
+        "f4af117d86e144f34af92648bbd467def7001192b571d8302a21d1ee41346771",
     ),
     (
         "App/MoneyUp/QuickLogEntryReceipt.swift",

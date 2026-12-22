@@ -28,6 +28,9 @@ final class MonthlyReviewTests: XCTestCase {
         )
         XCTAssertEqual(review.totals.map(\.spending.amount), [15, 8])
         XCTAssertEqual(review.possibleRepeats, 1)
+        XCTAssertEqual(review.possibleRepeats(in: nil), 1)
+        XCTAssertEqual(try review.possibleRepeats(in: CurrencyCode("MYR")), 1)
+        XCTAssertEqual(try review.possibleRepeats(in: CurrencyCode("SGD")), 0)
         XCTAssertEqual(review.categories.map(\.elevated), [true, false])
         XCTAssertEqual(review.categories.map(\.change.amount), [3, 8])
     }

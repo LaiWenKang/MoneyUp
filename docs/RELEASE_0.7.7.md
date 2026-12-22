@@ -23,7 +23,9 @@ Open MoneyUp and unlock the book once so the app can prepare its public
 recipient key. In a bank app or Photos choose Share → MoneyUp on one image,
 one unencrypted PDF page, or payment text. Review the proposed amount and
 choose Add to MoneyUp inbox. Open the unlocked app within 24 hours and tap
-Review shared receipts. A single merchant payment with one matching account
+the shared payment banner. If amounts are hidden, use the eye in the
+review sheet before choosing an account. With amounts shown, one merchant
+payment with a unique eligible account and no recent matching purchase
 opens Quick Log directly. Multiple accounts and personal transfers need a
 choice. Check the date, category and amount, then save. Cancel keeps the
 draft. The extension cannot read the journal, initiate payments, launch the
@@ -52,3 +54,27 @@ The monthly view compares attributed transactions through the current day with t
 ## Direct access assessment
 
 [SGFinDex](https://www.sgfindex.gov.sg/about-us) documents participating institutions and consent. [BNM Open Finance](https://www.bnm.gov.my/documents/20124/938039/pd-openfinance-nov26.pdf) defines the obligations of participants. Neither establishes access for MoneyUp to every account or a real-time payment feed. Before a connector ships, confirm participant eligibility, bank coverage, transaction scope and freshness, consent, revocation, incident handling and deletion with each provider. [DuitNow QR](https://paynet.my/personal-solutions/duitnow-qr.html) identifies a payment method. [MAE receipt sharing](https://www.maybank2u.com.my/maybank2u/malaysia/en/personal/frequent_queries/mae-app/share-receipt.page) is a user-initiated source.
+
+
+## Daily use and regression checks
+
+- Today can lead with the daily share of pinned flexible budgets. Missing or
+  hidden guidance, fixed commitments, exhausted categories and inconsistent
+  spreads fall back to the month. Mixed currencies never form a total.
+- A flexible category at 90% or more but below its limit gets a quiet warning
+  if it is at least ten percentage points ahead of the calendar. The notice
+  obeys privacy and guidance settings. Private insights surface possible
+  duplicates, price increases and unusual spending in that order.
+- Select a currency in a multi-currency monthly review. Totals, category
+  comparisons and duplicate counts follow the same currency without conversion.
+- The inbox offers a usual account only after at least two separate recent
+  expenses with the same merchant and currency agree on a single eligible
+  account. Only the local recent cache is examined, capped at 200 entries and
+  90 days for suggestions. A matching day and amount triggers a review instead.
+  The existing full indexed duplicate check still runs at save.
+- Retry a failed inbox read without sharing again. A failed cleanup keeps the
+  affected ID out of the current review until removal succeeds. On a signed
+  device verify interruption after save, lock, expiry, restore and relaunch.
+- After saving, Undo and Close stay visible. More reveals Edit, eligible
+  favourite creation and budget impact. The six-second timer pauses during
+  interaction. Verify the next amount survives Undo on the small-screen journey.

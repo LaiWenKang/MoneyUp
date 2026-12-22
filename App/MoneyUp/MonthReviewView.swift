@@ -13,6 +13,8 @@ struct MonthReviewView: View {
     @AppStorage(MoneyAmountPrivacy.storageKey) private var hidden = MoneyAmountPrivacy.defaultHidesAmounts
     @State private var result: (Request, MonthlyReview?)?
     @State private var attempt = 0
+    @State private var selectedCurrency: CurrencyCode?
+    @Environment(\.dynamicTypeSize) private var textSize
     let snapshot: AppReportingSnapshot
 
     private var request: Request {
@@ -46,9 +48,30 @@ struct MonthReviewView: View {
 
     @ViewBuilder
     private func details(_ report: MonthlyReview) -> some View {
+        let currencies = report.totals.map(\.spending.currency)
+        let filter = currencies.count > 1 ? selectedCurrency.flatMap { currencies.contains($0) ? $0 : nil } : nil
+        let totals = report.totals.filter { filter == nil || $0.spending.currency == filter }
+        let categories = report.categories.filter { filter == nil || $0.spent.currency == filter }
+        let repeats = report.possibleRepeats(in: filter)
+        if currencies.count > 1 {
+            let picker = Picker("month.currency", selection: Binding<CurrencyCode?>(
+                get: { filter }, set: { selectedCurrency = $0 }
+            )) {
+                Text("month.all").tag(nil as CurrencyCode?)
+                ForEach(currencies, id: \.self) { code in
+                    Text(verbatim: code.value).tag(Optional(code))
+                }
+            }
+            .accessibilityIdentifier("month-currency")
+            if currencies.count <= 3 && !textSize.isAccessibilitySize {
+                picker.pickerStyle(.segmented)
+            } else {
+                picker.pickerStyle(.menu)
+            }
+        }
         Section {
-            if report.totals.isEmpty { Text("review.empty") }
-            ForEach(report.totals, id: \.spending.currency) { row in
+            if totals.isEmpty { Text("review.empty") }
+            ForEach(totals, id: \.spending.currency) { row in
                 ReviewMoneyRow("review.net", row.spending, emphasized: true)
                 ReviewMoneyRow("month.delta", row.change)
                 ReviewMoneyRow("review.income", row.income)
@@ -57,9 +80,9 @@ struct MonthReviewView: View {
         } footer: {
             Text("month.note")
         }
-        if !report.categories.isEmpty {
+        if !categories.isEmpty {
             Section {
-                ForEach(report.categories) { category in
+                ForEach(categories) { category in
                     VStack(alignment: .leading, spacing: 6) {
                         Text(verbatim: model.accountsByID[category.accountID]?.name ?? "—").font(.headline)
                         if category.elevated && !hidden {
@@ -76,8 +99,8 @@ struct MonthReviewView: View {
             }
         }
         Section {
-            if !hidden && report.possibleRepeats > 0 {
-                LabeledContent("month.repeats", value: String(report.possibleRepeats))
+            if !hidden && repeats > 0 {
+                LabeledContent("month.repeats", value: String(repeats))
                 Text("month.review").font(.footnote)
             }
             NavigationLink { RecurringReviewView(snapshot: snapshot) } label: {

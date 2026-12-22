@@ -8,8 +8,9 @@ struct IntelligenceSummaryLink: View {
 
     var body: some View {
         if model.profile?.intelligenceEnabled == true {
-            if model.intelligenceIsUnavailable || !model.intelligenceFindings.isEmpty {
-                attentionCard
+            let findings = model.intelligenceFindings
+            if model.intelligenceIsUnavailable || !findings.isEmpty {
+                attentionCard(findings)
             } else {
                 quietRow
             }
@@ -30,7 +31,7 @@ struct IntelligenceSummaryLink: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("intelligence.title")
                             .font(.subheadline.weight(.semibold))
-                        Text(summaryKey)
+                        Text(summaryKey([]))
                             .font(.caption)
                             .foregroundStyle(.moneyUpSecondary)
                     }
@@ -50,53 +51,67 @@ struct IntelligenceSummaryLink: View {
         }
     }
 
-    private var attentionCard: some View {
-            MoneyUpCard {
-                NavigationLink {
-                    IntelligenceView()
-                } label: {
-                    IntelligenceLinkLayout {
-                        MoneyUpSymbolBadge(
-                            systemImage: "sparkles",
-                            color: .accentColor
-                        )
-                    } words: {
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text("intelligence.title")
-                                .font(.headline)
-                            Text(summaryKey)
-                                .font(.subheadline)
-                                .foregroundStyle(.moneyUpSecondary)
-                        }
-                    } trailing: {
-                        if model.isIntelligenceRefreshing {
-                            ProgressView()
-                        } else if !model.intelligenceFindings.isEmpty {
-                            Text(model.intelligenceFindings.count.formatted())
-                                .font(.caption.bold().monospacedDigit())
-                                .padding(.horizontal, 9)
-                                .padding(.vertical, 5)
-                                .background(Color.accentColor.opacity(0.12), in: Capsule())
-                        }
-                        Image(systemName: "chevron.right")
-                            .font(.caption.bold())
-                            .foregroundStyle(.tertiary)
+    private func attentionCard(_ findings: [IntelligenceFinding]) -> some View {
+        let priority = Self.attentionKind(findings.map(\.kind))
+        let badge = model.isIntelligenceRefreshing || model.intelligenceIsUnavailable ? nil : priority
+        return MoneyUpCard {
+            NavigationLink {
+                IntelligenceView()
+            } label: {
+                IntelligenceLinkLayout {
+                    MoneyUpSymbolBadge(
+                        systemImage: badge?.systemImage ?? "sparkles",
+                        color: badge?.tint ?? .accentColor
+                    )
+                } words: {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("intelligence.title")
+                            .font(.headline)
+                        Text(summaryKey(findings, priority: priority))
+                            .font(.subheadline)
+                            .foregroundStyle(.moneyUpSecondary)
                     }
+                } trailing: {
+                    if model.isIntelligenceRefreshing {
+                        ProgressView()
+                    } else if !findings.isEmpty {
+                        Text(findings.count.formatted())
+                            .font(.caption.bold().monospacedDigit())
+                            .padding(.horizontal, 9)
+                            .padding(.vertical, 5)
+                            .background(Color.accentColor.opacity(0.12), in: Capsule())
+                    }
+                    Image(systemName: "chevron.right")
+                        .font(.caption.bold())
+                        .foregroundStyle(.tertiary)
                 }
-                .buttonStyle(.plain)
             }
+            .buttonStyle(.plain)
+        }
     }
 
-    private var summaryKey: LocalizedStringKey {
+    static func attentionKind(_ kinds: [IntelligenceFindingKind]) -> IntelligenceFindingKind? {
+        if kinds.contains(.possibleDuplicate) { return .possibleDuplicate }
+        if kinds.contains(.priceIncrease) { return .priceIncrease }
+        if kinds.contains(.categoryAnomaly) { return .categoryAnomaly }
+        return nil
+    }
+
+    private func summaryKey(
+        _ findings: [IntelligenceFinding], priority: IntelligenceFindingKind? = nil
+    ) -> LocalizedStringKey {
         if model.intelligenceIsUnavailable {
             return "intelligence.summary.unavailable"
         }
         if model.isIntelligenceRefreshing {
             return "intelligence.summary.refreshing"
         }
-        return model.intelligenceFindings.isEmpty
-            ? "intelligence.summary.clear"
-            : "intelligence.summary.findings"
+        switch priority {
+        case .possibleDuplicate: return "intelligence.summary.duplicate"
+        case .priceIncrease: return "intelligence.summary.increased"
+        case .categoryAnomaly: return "intelligence.summary.unusual"
+        default: return findings.isEmpty ? "intelligence.summary.clear" : "intelligence.summary.findings"
+        }
     }
 }
 

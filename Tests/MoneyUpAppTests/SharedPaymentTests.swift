@@ -1,6 +1,7 @@
 import Foundation
 @testable import MoneyUp
 import MoneyUpCore
+import MoneyUpIntelligence
 import Security
 import UIKit
 import UniformTypeIdentifiers
@@ -294,5 +295,87 @@ extension SharedPaymentTests {
         XCTAssertThrowsError(try read(valid, score: 0.4))
         XCTAssertThrowsError(try read(success + ["Balance: " + currency + " 400.00"]))
         XCTAssertThrowsError(try read(Array(valid.dropFirst())))
+    }
+}
+
+extension SharedPaymentTests {
+    func testRetryDoesNotResurrectAnUnremovedDraftOrKeepFinancialDataWhileCovered() throws {
+        let first = try parse(sg)
+        let second = try parse(my)
+        var inbox = PaymentInboxState()
+        inbox.loaded([first, second])
+        inbox.beginRemoval(first.id)
+        XCTAssertEqual(inbox.items, [second])
+        inbox.unavailable()
+        XCTAssertTrue(inbox.failed)
+        XCTAssertTrue(inbox.items.isEmpty)
+        inbox.cover()
+        XCTAssertFalse(inbox.failed)
+        XCTAssertEqual(inbox.pendingRemovals, [first.id])
+        inbox.loaded([first, second])
+        XCTAssertEqual(inbox.items, [second])
+        inbox.removed(first.id)
+        inbox.cover()
+        XCTAssertTrue(inbox.items.isEmpty)
+        XCTAssertTrue(inbox.pendingRemovals.isEmpty)
+        inbox.unavailable()
+        inbox.loaded([])
+        XCTAssertFalse(inbox.failed)
+    }
+
+    func testAccountHintRequiresConsistentLocalHistoryInTheReceiptCurrency() throws {
+        for rows in [sg, my] {
+            let now = Date()
+            let payment = try parse(rows, now: now)
+            let account = UUID(), alternate = UUID()
+            let calendar = FinancialPeriodBoundary.gregorianCalendar(timeZoneIdentifier: "Asia/Singapore")
+            let otherMoney = try Money(payment.money.amount,
+                                       currency: CurrencyCode(payment.money.currency.value == "SGD" ? "MYR" : "SGD"))
+            func entry(_ id: UUID, days: Int, value: Money? = nil, name: String? = nil) throws -> JournalEntry {
+                let amount = value ?? payment.money
+                let date = now.addingTimeInterval(-Double(days) * 86_400)
+                return try JournalEntry(
+                    kind: .expense, occurredAt: date,
+                    payee: name ?? payment.merchant, postings: [
+                        Posting(accountID: id, money: amount.negated),
+                        Posting(accountID: UUID(), money: amount)
+                    ], originContext: .capture(for: date, timeZone: calendar.timeZone)
+                )
+            }
+            func hint(_ entries: [JournalEntry], enabled: Bool = true) -> PaymentHistoryHint {
+                PaymentHistoryHint.read(payment: payment, eligible: [account, alternate], entries: entries,
+                                        calendar: calendar, now: now, allowsSuggestions: enabled)
+            }
+            let first = try entry(account, days: 3)
+            let second = try entry(account, days: 4, name: "  " + (payment.merchant ?? "").uppercased())
+            XCTAssertEqual(hint([first, first]), .none)
+            XCTAssertEqual(hint([first, second]).suggestedAccount, account)
+            XCTAssertEqual(hint([first, second], enabled: false), .none)
+            XCTAssertEqual(hint([first, try entry(account, days: 1, value: otherMoney)]), .none)
+            XCTAssertEqual(hint([first, try entry(account, days: 100)]), .none)
+            XCTAssertEqual(hint([first, try entry(account, days: 2, name: "Other shop")]), .none)
+            XCTAssertEqual(hint([first, try entry(UUID(), days: 2)]), .none)
+            XCTAssertEqual(hint([first, second, try entry(alternate, days: 2)]), .none)
+            let duplicate = try entry(account, days: 0)
+            let review = hint([first, second, duplicate])
+            XCTAssertTrue(review.possibleRepeat)
+            XCTAssertNil(review.suggestedAccount)
+            XCTAssertTrue(hint([duplicate], enabled: false).possibleRepeat)
+            XCTAssertFalse(hint([try entry(account, days: 0, value: otherMoney)]).possibleRepeat)
+        }
+    }
+
+    @MainActor
+    func testTodayPrioritizesUnreviewedRisksAndSuppressesRoutineBudgetNoise() {
+        XCTAssertEqual(IntelligenceSummaryLink.attentionKind([.categoryAnomaly, .priceIncrease, .possibleDuplicate]),
+                       .possibleDuplicate)
+        XCTAssertEqual(IntelligenceSummaryLink.attentionKind([.categoryAnomaly, .priceIncrease]), .priceIncrease)
+        XCTAssertEqual(IntelligenceSummaryLink.attentionKind([.categoryAnomaly]), .categoryAnomaly)
+        XCTAssertNil(IntelligenceSummaryLink.attentionKind([.recurrence, .budgetSuggestion]))
+        XCTAssertTrue(PinnedBudgetRow.shouldWarn(used: 0.90, elapsed: 0.50, purpose: .flexible))
+        XCTAssertFalse(PinnedBudgetRow.shouldWarn(used: 0.89, elapsed: 0.50, purpose: .flexible))
+        XCTAssertFalse(PinnedBudgetRow.shouldWarn(used: 0.90, elapsed: 0.90, purpose: .flexible))
+        XCTAssertFalse(PinnedBudgetRow.shouldWarn(used: 1.2, elapsed: 0.50, purpose: .flexible))
+        XCTAssertFalse(PinnedBudgetRow.shouldWarn(used: 0.91, elapsed: 0.20, purpose: .commitment))
     }
 }

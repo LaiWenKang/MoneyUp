@@ -37,6 +37,13 @@ extension QuickLogEntryView {
                 SavedSpendingImpact(draft: savedForm.draft)
             }
             if !dynamicTypeSize.isAccessibilitySize { Spacer(minLength: 0) }
+            if let lastSavedFavouriteCandidate {
+                SaveAsFavouriteButton(
+                    candidate: lastSavedFavouriteCandidate,
+                    isPresenting: $isNamingFavourite
+                )
+                .disabled(isUndoing || isSaving || openingSavedEntryID != nil)
+            }
             Button {
                 Task { await openSavedTransaction(id) }
             } label: {

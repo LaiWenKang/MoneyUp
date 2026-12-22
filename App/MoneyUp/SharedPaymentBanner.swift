@@ -6,11 +6,12 @@ import SwiftUI
 struct SharedPaymentBanner: View {
     @Environment(AppModel.self) private var model
     @Environment(\.scenePhase) private var phase
-    @State private var payments: [SharedPayment] = []
+    @State private var inbox = PaymentInboxState()
+    @AppStorage(MoneyAmountPrivacy.storageKey) private var hidden = MoneyAmountPrivacy.defaultHidesAmounts
+    private var payments: [SharedPayment] { inbox.items }
     @State private var showing = false
     @State private var seed: BankEntrySeed?
     @State private var refresh = 0
-    @State private var needsCleanup = false
 
     private struct Request: Equatable {
         let book: UInt64
@@ -31,11 +32,24 @@ struct SharedPaymentBanner: View {
         // there are no drafts to draw on first launch.
         return VStack(spacing: 0) {
             Color.clear.frame(height: 0).accessibilityHidden(true)
-            if model.canReviewSpending, !payments.isEmpty {
+            if key.active, inbox.failed {
+                Button { refresh += 1 } label: {
+                    Label(LocalizedStringKey(inbox.pendingRemovals.isEmpty ? "shared.retry_read" : "shared.retry_cleanup"),
+                          systemImage: "arrow.clockwise.circle")
+                        .font(.subheadline.weight(.semibold))
+                        .multilineTextAlignment(.leading)
+                        .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
+                        .padding(.horizontal, 16)
+                        .background(Color.moneyUpWarning.opacity(0.10), in: RoundedRectangle(cornerRadius: 16))
+                }
+                .padding(.horizontal, 16)
+                .accessibilityIdentifier("shared-payment-retry")
+            } else if key.active, !payments.isEmpty {
                 Button { present() } label: {
                     HStack(spacing: 10) {
                         Image(systemName: "tray.full.fill")
-                        Text("shared.pending").multilineTextAlignment(.leading)
+                        Text(LocalizedStringKey(payments.count == 1 ? "shared.review_one" : "shared.pending"))
+                            .multilineTextAlignment(.leading)
                         Spacer()
                         Text(payments.count, format: .number).monospacedDigit()
                         Image(systemName: "chevron.right").font(.caption.weight(.bold))
@@ -57,9 +71,6 @@ struct SharedPaymentBanner: View {
         .sheet(item: $seed) { value in
             if model.canReviewSpending { QuickLogSheet(initialKind: value.kind).environment(\.bankEntrySeed, value) }
         }
-        .alert("shared.cleanup", isPresented: $needsCleanup) {
-            Button("action.done") {}
-        }
     }
 
     private func load(_ key: Request) async {
@@ -67,39 +78,59 @@ struct SharedPaymentBanner: View {
             if !model.canReviewSpending || phase == .background {
                 seed = nil
                 showing = false
-                payments = []
+                inbox.cover()
             }
             return
         }
         do {
+            for id in inbox.pendingRemovals {
+                try await SharedPaymentInbox.shared.remove(id)
+                guard !Task.isCancelled, request == key else { return }
+                inbox.removed(id)
+            }
             let items = try await SharedPaymentInbox.shared.open(bookCreated: created)
             guard !Task.isCancelled, request == key else { return }
-            payments = items
-            if items.isEmpty { showing = false }
+            inbox.loaded(items)
+            if payments.isEmpty { showing = false }
         } catch {
             guard !Task.isCancelled, request == key else { return }
-            payments = []
+            // Unsigned simulator builds have no App Group at all.
+            #if targetEnvironment(simulator)
+            if (try? PaymentDrop.shared()) == nil { return }
+            #endif
+            inbox.unavailable()
+            showing = false
         }
     }
 
     private func present() {
         guard request.active, let item = payments.first else { return }
         let accounts = SharedPaymentReview.accounts(for: item, model: model)
-        if payments.count == 1, item.merchant != nil, accounts.count == 1, let account = accounts.first,
-           item.canReview(at: Date()) {
-            seed = BankEntrySeed(payment: item, account: account, kind: .expense) { discard(item.id) }
+        if !hidden, payments.count == 1, item.merchant != nil, accounts.count == 1,
+           let account = accounts.first, item.canReview(at: Date()),
+           !SharedPaymentReview.hint(for: item, choices: accounts, model: model).possibleRepeat {
+            seed = BankEntrySeed(payment: item, account: account, kind: .expense,
+                                 bookRevision: model.logicalBookRevision) { discard(item.id) }
         } else {
             showing = true
         }
     }
 
     private func discard(_ id: UUID) {
-        payments.removeAll { $0.id == id }
+        inbox.beginRemoval(id)
         if payments.isEmpty { showing = false }
+        // Complete cleanup even when the sheet closes or the user locks
+        // immediately. On failure the next load retries before reading.
         Task {
-            do { try await SharedPaymentInbox.shared.remove(id) }
-            catch { needsCleanup = true }
-            refresh += 1
+            do {
+                try await SharedPaymentInbox.shared.remove(id)
+                inbox.removed(id)
+                refresh += 1
+            } catch {
+                guard inbox.pendingRemovals.contains(id), request.active else { return }
+                inbox.unavailable()
+                showing = false
+            }
         }
     }
 }
@@ -117,6 +148,16 @@ private struct SharedPaymentReview: View {
         model.userAccounts.filter {
             !$0.isHiddenFromEntry && $0.accountType != .restrictedAllowance && $0.currency == payment.money.currency
         }
+    }
+
+    static func hint(for payment: SharedPayment, choices: [LedgerAccount], model: AppModel) -> PaymentHistoryHint {
+        guard model.canReviewSpending, model.journalRecentEntriesAreCurrent else { return .none }
+        return PaymentHistoryHint.read(
+            payment: payment, eligible: Set(choices.map(\.id)), entries: model.entries,
+            calendar: model.reportingCalendar, now: Date(),
+            allowsSuggestions: model.profile?.intelligenceEnabled == true
+                && model.profile?.merchantSuggestionsEnabled == true
+        )
     }
 
     var body: some View {
@@ -148,23 +189,28 @@ private struct SharedPaymentReview: View {
 
     private func row(_ payment: SharedPayment) -> some View {
         let choices = Self.accounts(for: payment, model: model)
+        let hint = hidden ? PaymentHistoryHint.none : Self.hint(for: payment, choices: choices, model: model)
+        let repeated = payments.contains(where: { payment.resembles($0) })
         return Section {
             if !hidden, let name = payment.merchant { Text(verbatim: name).font(.headline) }
             ReviewMoneyRow("import.field.amount", payment.money, emphasized: true)
             if let day = payment.date(in: model.reportingCalendar) {
                 Text(day.formattedForReporting(.dateTime.year().month().day(), calendar: model.reportingCalendar))
             } else { Text("shared.date_check") }
-            if payments.contains(where: { payment.resembles($0) }) {
+            if hint.possibleRepeat {
+                Label("shared.already_logged", systemImage: "doc.on.doc")
+                    .foregroundStyle(Color.moneyUpWarning)
+            } else if repeated {
                 Label("banks.repeat", systemImage: "square.on.square")
             }
-            if choices.isEmpty {
+            if !payment.canReview(at: Date()) {
+                Text("shared.expired")
+            } else if choices.isEmpty {
                 Text("shared.no_account")
-            } else if !hidden {
-                Menu {
-                    ForEach(choices) { account in
-                        Button { open(payment, account, .expense) } label: { Text(verbatim: account.name) }
-                    }
-                } label: { Label("transaction.expense", systemImage: "cart") }
+            } else if hidden {
+                Text("shared.reveal").font(.footnote)
+            } else {
+                expenseOptions(payment, choices: choices, suggested: repeated ? nil : hint.suggestedAccount)
                 if payment.merchant == nil {
                     Menu {
                         ForEach(choices) { account in
@@ -178,9 +224,33 @@ private struct SharedPaymentReview: View {
         }
     }
 
+    @ViewBuilder
+    private func expenseOptions(_ item: SharedPayment, choices: [LedgerAccount], suggested: UUID?) -> some View {
+        if let only = choices.first, choices.count == 1 {
+            Button { open(item, only, .expense) } label: {
+                Label { Text(verbatim: AppLocalization.string("transaction.expense") + " · " + only.name) }
+                    icon: { Image(systemName: "cart") }
+            }
+        } else {
+            if let usual = choices.first(where: { $0.id == suggested }) {
+                Button { open(item, usual, .expense) } label: {
+                    Label { Text(verbatim: AppLocalization.string("shared.usual") + " · " + usual.name) }
+                        icon: { Image(systemName: "clock.arrow.circlepath") }
+                }
+                .accessibilityIdentifier("shared-usual-account")
+            }
+            Menu {
+                ForEach(choices) { account in
+                    Button { open(item, account, .expense) } label: { Text(verbatim: account.name) }
+                }
+            } label: { Label("transaction.expense", systemImage: "cart") }
+        }
+    }
+
     private func open(_ item: SharedPayment, _ account: LedgerAccount, _ kind: QuickLogKind) {
-        guard model.canReviewSpending, item.canReview(at: Date()),
+        guard model.canReviewSpending, !hidden, payments.contains(item), item.canReview(at: Date()),
               Self.accounts(for: item, model: model).contains(account) else { return }
-        seed = BankEntrySeed(payment: item, account: account, kind: kind) { remove(item.id) }
+        seed = BankEntrySeed(payment: item, account: account, kind: kind,
+                             bookRevision: model.logicalBookRevision) { remove(item.id) }
     }
 }

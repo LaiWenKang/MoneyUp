@@ -1,8 +1,8 @@
 import MoneyUpCore
 import SwiftUI
 
-/// Today's one number: what is left this month across the pinned categories,
-/// with today's share beneath it. Shown only when every pinned category
+/// Lead with today's share only when every pinned category can be paced.
+/// Otherwise lead with the month. Shown only when every pinned category
 /// reports in the same currency, so the figure is never a mixed sum.
 struct PinnedRemainingHero: Equatable {
     let remaining: Money
@@ -16,22 +16,24 @@ struct PinnedRemainingHero: Equatable {
               remaining.allSatisfy({ $0.currency == currency }) else { return nil }
         var total = Money.zero(currency: currency)
         var todayTotal = Money.zero(currency: currency)
-        var hasToday = false
+        var complete = true
         for summary in summaries {
             guard let value = summary.remaining, let sum = try? total.adding(value) else { return nil }
             total = sum
-            if let day = summary.spread?.daily.available, day.currency == currency,
+            if summary.purpose == .flexible, value.amount > 0,
+               let day = summary.spread?.daily.available, day.currency == currency,
+               day.amount >= 0, day.amount <= value.amount,
                let daySum = try? todayTotal.adding(day) {
                 todayTotal = daySum
-                hasToday = true
+            } else {
+                complete = false
             }
         }
         // Today's share is honest only when every pinned category is flexible
         // spending with money left: an overspent one has no share to net, and
         // bills or goals are commitments, not a daily allowance.
-        let paceable = summaries.allSatisfy { $0.spread != nil && $0.purpose == .flexible }
         return PinnedRemainingHero(
-            remaining: total, today: paceable && hasToday ? todayTotal : nil, categoryCount: summaries.count
+            remaining: total, today: complete ? todayTotal : nil, categoryCount: summaries.count
         )
     }
 
@@ -64,57 +66,48 @@ extension DashboardView {
     var pinnedRemainingHero: some View {
         if case let .available(summaries) = model.pinnedBudgetSummariesResult(asOf: reportingDate),
            let hero = PinnedRemainingHero.make(summaries) {
+            let allowDaily = summaries.count == model.pinnedBudgetNodes.count && summaries.allSatisfy {
+                model.displayPreferences.showsGuidance(for: $0.id)
+            }
+            let daily = allowDaily ? hero.today : nil
             MoneyUpCard(isHero: true) {
-                VStack(alignment: .leading, spacing: 6) {
-                    Label(hero.title, systemImage: hero.isOver ? "exclamationmark.circle.fill" : "leaf.fill")
+                VStack(alignment: .leading, spacing: 7) {
+                    Label(daily == nil ? hero.title : LocalizedStringKey("today.hero.daily_budget"),
+                          systemImage: daily == nil ? (hero.isOver ? "exclamationmark.circle.fill" : "leaf.fill") : "sun.max.fill")
                         .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(hero.isOver ? Color.moneyUpDanger : .moneyUpSecondary)
-                    Text(maskingHeroAmount: formattedMoney(hero.shownAmount))
+                        .foregroundStyle(hero.isOver ? Color.moneyUpDanger : Color.moneyUpAction)
+                    Text(maskingHeroAmount: formattedMoney(daily ?? hero.shownAmount))
                         .moneyUpFinancialValue(.hero)
                         .foregroundStyle(hero.isOver ? Color.moneyUpDanger : .primary)
                     Text(PinnedRemainingHero.scopeText(categoryCount: hero.categoryCount))
-                        .font(.caption)
+                        .font(.footnote)
                         .foregroundStyle(.moneyUpSecondary)
-                    if let today = hero.today {
-                        // One line where it fits; at the largest sizes the
-                        // amount takes its own line rather than breaking.
+                    if daily != nil {
+                        Divider().padding(.vertical, 3)
                         ViewThatFits(in: .horizontal) {
-                            HStack(spacing: 6) {
-                                todayShareTitle
-                                todayShareAmount(today)
-                            }
-                            .lineLimit(1)
+                            HStack(spacing: 8) {
+                                Text(hero.title)
+                                Spacer(minLength: 4)
+                                remainingLabel(hero.shownAmount)
+                            }.fixedSize(horizontal: false, vertical: true)
                             VStack(alignment: .leading, spacing: 2) {
-                                todayShareTitle
-                                todayShareAmount(today)
-                                    .lineLimit(1)
-                                    .minimumScaleFactor(0.5)
+                                Text(hero.title)
+                                remainingLabel(hero.shownAmount).lineLimit(1).minimumScaleFactor(0.5)
                             }
                         }
-                        .font(.footnote)
+                        .font(.subheadline)
                         .foregroundStyle(.moneyUpSecondary)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                // Combined inside the card, as every other Today card does:
-                // combined around the card's own container, VoiceOver kept
-                // reading the shown figures after amounts were hidden.
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("today-pinned-hero")
             }
         }
     }
 
-    private var todayShareTitle: some View {
-        HStack(spacing: 6) {
-            Image(systemName: "sun.max.fill")
-                .foregroundStyle(.tint)
-            Text("today.hero.today_share")
-        }
-    }
-
-    private func todayShareAmount(_ today: Money) -> some View {
-        Text(maskingAmounts: formattedMoney(today))
+    private func remainingLabel(_ amount: Money) -> some View {
+        Text(maskingAmounts: formattedMoney(amount))
             .fontWeight(.semibold)
             .monospacedDigit()
     }

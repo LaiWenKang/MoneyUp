@@ -31,8 +31,9 @@ extension QuickLogEntryView {
                 batchReviewControls
 
                 Section {
-                    favouritesSection
+                    if !model.quickLogFavourites.isEmpty { favouritesSection }
                     primaryAmountControl
+                    if model.quickLogFavourites.isEmpty { favouritesSection }
                 }
 
                 if !historyPreloads.isEmpty { Section { historyPreloadRows } }

@@ -9,24 +9,27 @@ flowchart TD
     App --> Intel["MoneyUpIntelligence"]
     App --> Store["MoneyUpPersistence"]
     Store --> Cipher["SQLCipher schema 10"]
-    App --> Shared["Three-artifact App Group"]
+    App --> Shared["App Group"]
+    Share["Share extension"] --> Inbox["Encrypted drafts in App Group"]
+    Inbox --> App
     Shared --> Widget
     App --> Files["CSV/XLSX/import/archive"]
 ```
 
 The widget has deliberately separate action and summary boundaries. The sole
-App Group `group.com.laiwenkang.MoneyUp` has an exact three-artifact allowlist:
+App Group `group.com.laiwenkang.MoneyUp` has three widget artifacts, namely
 the non-financial language preference, one atomic schema-4 Budget Status/Smart
 Overview value, and one bounded data-free quick-action ingress file. The summary
 contains only state, a bounded reporting-period token, bounded percentages and
 counts, expiry, and an optional reporting-calendar-derived due-day distance.
 The ingress file contains only schema/authority metadata, admission state,
 opaque handoff tokens, and one of six closed action values; protected book
-capture still goes to the separate encrypted Quick Capture inbox. No other
-default key or file is approved, and the shared container never receives
-amounts, payees, account names, holdings/symbols/quotes, balances, transaction
-data, notes/evidence, domain identifiers, the SQLCipher database, or its
-Keychain key.
+capture still goes to the separate encrypted Quick Capture inbox. The widget has no ledger access.
+In the same group, only `SharedPaymentInbox-v1` may also hold a public
+recipient key and up to 12 encrypted payment drafts. The private key is in
+the containing app’s Keychain. The extension never copies source material,
+plain payment details, a database or its key into the group. The inbox is
+excluded from backup. See [the security contract](../SECURITY.md#app-group-capability).
 
 `MoneyUpCore` has no UI, database, or network dependency. It uses Foundation
 for domain behavior and CryptoKit only to create local import fingerprints.
@@ -41,7 +44,7 @@ required.
 | MoneyUpCore | Exact money, ledger, hierarchy, recurrence, goals, investments, reports, export rules | Implemented in source; exact-candidate core tests open |
 | MoneyUpIntelligence | Pure deterministic detectors, exact evidence contracts, projections, and budget proposals; depends only on MoneyUpCore | Implemented; W2 branch and merged-main CI passed; final-candidate repeat open |
 | MoneyUpPersistence | SQLCipher schema/migrations, normalized encrypted indexes, atomic writes, snapshots | Implemented in source; Mac test gate open |
-| Widget | Redacted actions plus opt-in bounded Budget Status/Smart Overview generation; exact App Group allowlist of language preference, atomic summary value, and data-free action-ingress file | Implemented in source; App Group registration/signing and device matrix open |
+| Widget | Redacted actions plus opt-in bounded Budget Status/Smart Overview generation; widget-specific allowlist of language preference, atomic summary value, and data-free action-ingress file | Implemented in source; App Group registration/signing and device matrix open |
 | Portability | CSV/XLSX, mapped local import, sanitized encrypted attachments, file-backed archive lifecycle | Implemented in source; exact-candidate and physical restore/export drills open |
 
 `BudgetTree`, `BudgetRollover`, `SavingsGoal`, and `FinancialGuidance` own the
