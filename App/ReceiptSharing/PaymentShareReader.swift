@@ -77,7 +77,7 @@ enum PaymentShareReader {
             }
             guard let page else { throw Problem.unsupported }
             let embedded = try page.embeddedRows.map { try payment(ReceiptRecognitionResult(lines: $0)) }
-            let visible = try await ReceiptScanner.recognize(inImageData: page.bitmap)
+            let visible = try await ReceiptScanner.recognize(inImageData: page.bitmap, payment: true)
             let result = try payment(visible)
             // A scan has no text layer. When both representations exist,
             // require the same confirmed amount and currency. Only allow
@@ -91,7 +91,7 @@ enum PaymentShareReader {
               CGImageSourceGetCount(source) == 1,
               let sourceType = CGImageSourceGetType(source),
               UTType(sourceType as String)?.conforms(to: .image) == true else { throw Problem.unsupported }
-        let visible = try await ReceiptScanner.recognize(inImageData: data)
+        let visible = try await ReceiptScanner.recognize(inImageData: data, payment: true)
         return try payment(visible)
     }
 }

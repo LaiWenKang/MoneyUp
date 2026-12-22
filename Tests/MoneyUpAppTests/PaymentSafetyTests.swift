@@ -43,4 +43,29 @@ extension SharedPaymentTests {
             XCTAssertEqual(try review(base + ["Receipt details", "No further action required"]).money.amount, 12.50)
         }
     }
+
+    func testPaymentRereadRequiresExactlyMatchingStrongDigitsAndCurrency() {
+        let original = "SGD 10.00"
+        let lines = ["Successful", "Amount in", original, "PayNow Transfer"]
+        let good: [Float] = [1, 1, 0.30, 1]
+        XCTAssertEqual(PaymentAmountCheck.candidate(lines: lines, scores: good), 2)
+        for scores: [Float] in [[0.25, 1, 1, 1], [1, 0.25, 0.30, 1], [1, 1, 1, 1], [1, 1], [1, 1, .nan, 1]] {
+            XCTAssertNil(PaymentAmountCheck.candidate(lines: lines, scores: scores))
+        }
+        for label in ["Balance", "Available balance", "Fee", "Reference"] {
+            XCTAssertNil(PaymentAmountCheck.candidate(lines: [label, original], scores: [1, 0.30]))
+        }
+        for value in ["10.00", "SGD 1O.00", "SGD 10", "SGD 10.00 20.00", "SGD 1,20.00"] {
+            XCTAssertNil(PaymentAmountCheck.candidate(lines: ["Amount in", value], scores: [1, 0.30]))
+        }
+        XCTAssertEqual(PaymentAmountCheck.corroboratedScore(
+            original: original, fragments: [("SGD", 1.0), ("10.00", 0.75)]
+        ), 0.75)
+        for candidate: [(String, Float)] in [
+            [("SGD 10.00", 0.3)], [("SGD 10.01", 1)], [("MYR 10.00", 1)], [("10.00", 1)],
+            [("SGD", 0.3), ("10.00", 1)], [("SGD", 1), ("10.00", 0.3)], [("SGD 10.00", .nan)]
+        ] {
+            XCTAssertNil(PaymentAmountCheck.corroboratedScore(original: original, fragments: candidate))
+        }
+    }
 }

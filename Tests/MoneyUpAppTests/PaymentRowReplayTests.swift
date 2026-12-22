@@ -57,7 +57,8 @@ extension SharedPaymentTests {
             return value.contains(".00") ? "digits" : "other"
         }
         let scores = output.lineConfidences?.map { Int($0 * 100) } ?? []
-        print("Receipt diagnostics " + title + " \(evidence) \(scores)")
+        let eligible = PaymentAmountCheck.candidate(lines: output.lines, scores: output.lineConfidences ?? []) != nil
+        print("Receipt diagnostics " + title + " \(evidence) \(scores) eligible=\(eligible)")
     }
 
     @MainActor
