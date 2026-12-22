@@ -9,6 +9,21 @@ final class HistoryQueryTests: XCTestCase {
         return calendar
     }()
 
+    func testSearchMemoizationEndsWithEachQueryAndAccountSnapshot() throws {
+        let fixture = try Fixture()
+        let posted = try fixture.expense(amount: 12.50)
+        let reposted = try fixture.expense(amount: 12.50)
+        let other = try fixture.expense(amount: 18.75)
+        let rows = [posted, other, reposted]
+        let byAmount = HistoryQuery(searchText: "12.5")
+        let byName = HistoryQuery(searchText: fixture.food.name)
+        XCTAssertEqual(byAmount.filteredEntries(rows, accounts: fixture.accounts), [posted, reposted])
+        XCTAssertEqual(byName.filteredEntries(rows, accounts: fixture.accounts), rows)
+        let renamed = LedgerAccount(id: fixture.food.id, name: "Dining", kind: .expense)
+        XCTAssertTrue(byName.filteredEntries(rows, accounts: [fixture.wallet, renamed]).isEmpty)
+        XCTAssertEqual(HistoryQuery(searchText: "18.75").filteredEntries(rows, accounts: fixture.accounts), [other])
+    }
+
     func testCombinedFiltersUseInclusiveDaysAndAmountRange() throws {
         let fixture = try Fixture()
         let start = calendar.date(from: DateComponents(year: 2026, month: 8, day: 2))!

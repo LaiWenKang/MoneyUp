@@ -22,6 +22,7 @@ class LaunchSafetyValidatorTests(unittest.TestCase):
         "App/MoneyUp/AppModelKeyCliffRecovery.swift",
         "App/MoneyUp/DatabaseKeyStore.swift",
         "App/MoneyUp/LockedCaptureStore.swift",
+        "App/MoneyUp/SharedPaymentInbox.swift",
         "App/MoneyUp/CloudBackup/CloudBackupVault.swift",
         "App/MoneyUp/LockedFavouriteShortcutStore.swift",
         "Tests/MoneyUpAppTests/DatabaseStoreOpenerTests.swift",
@@ -50,6 +51,14 @@ class LaunchSafetyValidatorTests(unittest.TestCase):
 
     def test_current_production_boundary_passes(self) -> None:
         self.assertEqual(launch_safety.validate(self.root), [])
+
+    def test_rejects_inbox_keys_on_the_main_actor(self) -> None:
+        self.mutate(
+            "App/MoneyUp/SharedPaymentInbox.swift",
+            "actor SharedPaymentInbox", "@MainActor final class SharedPaymentInbox",
+        )
+        errors = launch_safety.validate(self.root)
+        self.assertTrue(any("payment inbox Keychain" in error for error in errors))
 
     def test_rejects_database_open_without_detached_task(self) -> None:
         self.mutate(

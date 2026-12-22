@@ -17,6 +17,7 @@ extension DashboardView {
                         reportingCalendar: reportingSnapshot.calendar
                     )
                     headline
+                    DailyPaydayCard(snapshot: reportingSnapshot)
                     upcomingCard
                     IntelligenceSummaryLink()
                     if !dynamicTypeSize.isAccessibilitySize {

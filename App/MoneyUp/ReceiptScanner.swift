@@ -32,17 +32,22 @@ enum ReceiptRecognitionStage: String, Sendable {
 }
 
 enum ReceiptScanner {
+    // The app hosts extension tests on iOS 18 and 26. Payment images and
+    // rendered PDF pages must use the exact same budget in both targets.
+    static let paymentPixelLimit = 1_600
+
     /// Leaves roughly half a second inside the Golden <8 s capture budget for
     /// PhotosPicker transfer and main-actor form population.
     private static let timeoutNanoseconds: UInt64 = 7_500_000_000
 
     static func recognize(
         inImageData data: Data,
+        payment: Bool = false,
         trace: @escaping @Sendable (ReceiptRecognitionStage) -> Void = { _ in }
     ) async throws
         -> ReceiptRecognitionResult {
         try Task.checkCancellation()
-        let operation = ReceiptRecognitionOperation(imageData: data, trace: trace)
+        let operation = ReceiptRecognitionOperation(imageData: data, payment: payment, trace: trace)
         let race = ReceiptRecognitionRace()
         let recognitionTask = Task.detached(priority: .userInitiated) {
             let result: Result<ReceiptRecognitionResult, Error>
@@ -158,9 +163,10 @@ private final class ReceiptRecognitionRace: @unchecked Sendable {
 /// state, never the expensive Vision work itself.
 private final class ReceiptRecognitionOperation: @unchecked Sendable {
     private struct OCRResult {
-        let lines: [String]
+        var lines: [String]
         let meanConfidence: Float
-        let lineConfidences: [Float]
+        var lineConfidences: [Float]
+        let lineBounds: [CGRect]
     }
 
     private struct Fragment {
@@ -205,7 +211,11 @@ private final class ReceiptRecognitionOperation: @unchecked Sendable {
 
     /// Around 5 MP is ample for Vision receipt text while avoiding the decode
     /// and OCR cost of modern 12/24/48 MP camera originals.
+    #if MONEYUP_SHARE
+    private static let maximumPixelDimension = ReceiptScanner.paymentPixelLimit
+    #else
     private static let maximumPixelDimension = 2_600
+    #endif
 
     private static let accurateRecognitionLanguages = ["en-US", "zh-Hans", "zh-Hant"]
 
@@ -216,14 +226,16 @@ private final class ReceiptRecognitionOperation: @unchecked Sendable {
     ]
 
     private let imageData: Data
+    private let payment: Bool
     private let trace: @Sendable (ReceiptRecognitionStage) -> Void
     private let lock = NSLock()
     private var activeRequest: VNRecognizeTextRequest?
     private var wasCancelled = false
     private var cachedFastResult: ReceiptRecognitionResult?
 
-    init(imageData: Data, trace: @escaping @Sendable (ReceiptRecognitionStage) -> Void) {
+    init(imageData: Data, payment: Bool, trace: @escaping @Sendable (ReceiptRecognitionStage) -> Void) {
         self.imageData = imageData
+        self.payment = payment
         self.trace = trace
     }
 
@@ -238,7 +250,7 @@ private final class ReceiptRecognitionOperation: @unchecked Sendable {
     func run() throws -> ReceiptRecognitionResult {
         try checkCancellation()
         trace(.decode)
-        guard let image = Self.preparedImage(from: imageData, trace: trace) else {
+        guard let image = Self.preparedImage(from: imageData, payment: payment, trace: trace) else {
             throw ReceiptScannerError.unreadable
         }
         try checkCancellation()
@@ -272,7 +284,8 @@ private final class ReceiptRecognitionOperation: @unchecked Sendable {
 
         try checkCancellation()
         trace(.accurateStarted)
-        let accurate = try recognize(in: image, level: .accurate)
+        var accurate = try recognize(in: image, level: .accurate)
+        if payment { accurate = try recheckPaymentAmount(in: image, result: accurate) }
         trace(.accurateFinished)
         return ReceiptRecognitionResult(
             lines: accurate.lines,
@@ -362,8 +375,9 @@ private final class ReceiptRecognitionOperation: @unchecked Sendable {
     }
 
     private static func preparedImage(
-        from data: Data, trace: @Sendable (ReceiptRecognitionStage) -> Void
+        from data: Data, payment: Bool, trace: @Sendable (ReceiptRecognitionStage) -> Void
     ) -> CGImage? {
+        let limit = payment ? ReceiptScanner.paymentPixelLimit : maximumPixelDimension
         let sourceOptions: [CFString: Any] = [
             kCGImageSourceShouldCache: false
         ]
@@ -382,18 +396,21 @@ private final class ReceiptRecognitionOperation: @unchecked Sendable {
         if let width = properties?[kCGImagePropertyPixelWidth] as? Int,
            let height = properties?[kCGImagePropertyPixelHeight] as? Int,
            width > 0, height > 0,
-           max(width, height) <= maximumPixelDimension,
+           max(width, height) <= limit,
            (properties?[kCGImagePropertyOrientation] as? Int ?? 1) == 1 {
             let image = CGImageSourceCreateImageAtIndex(source, 0, [
                 kCGImageSourceShouldCacheImmediately: true
             ] as CFDictionary)
             trace(.imageDecoded)
+            if payment, let image, (100...400).contains(width), (200...800).contains(height), height > width {
+                return enlargedScreenshot(image) ?? image
+            }
             return image
         }
         let thumbnailOptions: [CFString: Any] = [
             kCGImageSourceCreateThumbnailFromImageAlways: true,
             kCGImageSourceCreateThumbnailWithTransform: true,
-            kCGImageSourceThumbnailMaxPixelSize: maximumPixelDimension,
+            kCGImageSourceThumbnailMaxPixelSize: limit,
             kCGImageSourceShouldCacheImmediately: true
         ]
         let image = CGImageSourceCreateThumbnailAtIndex(
@@ -401,6 +418,27 @@ private final class ReceiptRecognitionOperation: @unchecked Sendable {
         )
         trace(.imageDecoded)
         return image
+    }
+
+    // Small portrait previews can contain text only a few pixels tall.
+    // Interpolate before recognition, keeping the same extension memory
+    // bound and all confidence, amount and completion checks.
+    private static func enlargedScreenshot(_ image: CGImage) -> CGImage? {
+        let scale = min(3, ReceiptScanner.paymentPixelLimit / max(image.width, image.height))
+        guard scale >= 2 else { return nil }
+        let width = image.width * scale
+        let height = image.height * scale
+        guard let context = CGContext(
+            data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+            space: CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ) else { return nil }
+        let bounds = CGRect(x: 0, y: 0, width: CGFloat(width), height: CGFloat(height))
+        context.setFillColor(gray: 1, alpha: 1)
+        context.fill(bounds)
+        context.interpolationQuality = .high
+        context.draw(image, in: bounds)
+        return context.makeImage()
     }
 
     /// Vision observations can split a single visual row into label and amount
@@ -472,6 +510,7 @@ private final class ReceiptRecognitionOperation: @unchecked Sendable {
         var lines: [String] = []
         var confidences: [Float] = []
         var lineConfidences: [Float] = []
+        var lineBounds: [CGRect] = []
         for (rowIndex, row) in orderedRows.enumerated() {
             if rowIndex.isMultiple(of: 32) { try checkCancellation() }
             let orderedFragments = row.fragments.sorted { lhs, rhs in
@@ -487,6 +526,7 @@ private final class ReceiptRecognitionOperation: @unchecked Sendable {
             guard !line.isEmpty else { continue }
             if lines.last != line {
                 lines.append(line)
+                lineBounds.append(orderedFragments.reduce(CGRect.null) { $0.union($1.box) })
                 confidences.append(contentsOf: orderedFragments.map(\.confidence))
                 // A row can contain a high-confidence label and a weak amount
                 // fragment. Use the weakest fragment so the amount cannot be
@@ -503,7 +543,8 @@ private final class ReceiptRecognitionOperation: @unchecked Sendable {
         return OCRResult(
             lines: lines,
             meanConfidence: meanConfidence,
-            lineConfidences: lineConfidences
+            lineConfidences: lineConfidences,
+            lineBounds: lineBounds
         )
     }
 
@@ -524,5 +565,113 @@ private final class ReceiptRecognitionOperation: @unchecked Sendable {
             lines: result.lines, meanConfidence: result.meanConfidence,
             lineConfidences: result.lineConfidences
         ))
+    }
+
+    /// Recheck the *same* row with an independent, English numeric pass.
+    /// No line is dropped. Never select a different row or change its digits.
+    private func recheckPaymentAmount(in image: CGImage, result: OCRResult) throws -> OCRResult {
+        // When Vision only reported the number on the right, read the full
+        // row in both models. Never borrow a currency from a different row.
+        if let index = PaymentAmountCheck.separateColumn(lines: result.lines, scores: result.lineConfidences) {
+            let amount = result.lineBounds[index]
+            let label = result.lineBounds[index - 1]
+            guard amount.minX > 0.5, label.maxX < amount.minX else { return result }
+            let row = CGRect(x: 0, y: amount.minY, width: 1, height: amount.height)
+            guard let strip = Self.amountStrip(image, normalized: row) else { return result }
+            let first = try amountReadings(strip, level: .accurate)
+            let second = try amountReadings(strip, level: .fast)
+            guard let match = PaymentAmountCheck.confirmedColumn(
+                digits: result.lines[index], accurate: first, fast: second
+            ) else { return result }
+            var checked = result
+            checked.lines[index] = match.line
+            checked.lineConfidences[index] = min(result.lineConfidences[index], match.score)
+            return checked
+        }
+        guard let index = PaymentAmountCheck.candidate(lines: result.lines, scores: result.lineConfidences),
+              let focus = Self.amountStrip(image, normalized: result.lineBounds[index]) else { return result }
+        let original = result.lines[index]
+        for level in [VNRequestTextRecognitionLevel.accurate, .fast] {
+            let readings = try amountReadings(focus, level: level)
+            // A conflicting reading ends the check. A second recognition
+            // model may help when the first had low confidence or no text.
+            if readings.isEmpty { continue }
+            guard readings.map(\.0).joined(separator: " ") == original else { return result }
+            if let score = PaymentAmountCheck.corroboratedScore(original: original, fragments: readings) {
+                var checked = result
+                checked.lineConfidences[index] = score
+                return checked
+            }
+        }
+        return result
+    }
+
+    private func amountReadings(_ focus: CGImage, level: VNRequestTextRecognitionLevel) throws -> [(String, Float)] {
+        try checkCancellation()
+        let request = VNRecognizeTextRequest()
+        request.recognitionLevel = level
+        request.usesLanguageCorrection = false
+        request.recognitionLanguages = ["en-US"]
+        request.customWords = ["SGD", "MYR", "RM"]
+        try register(request)
+        defer { unregister(request) }
+        do {
+            try VNImageRequestHandler(cgImage: focus, orientation: .up).perform([request])
+        } catch {
+            try checkCancellation()
+            return []
+        }
+        try checkCancellation()
+        let observations = (request.results ?? []).sorted { $0.boundingBox.minX < $1.boundingBox.minX }
+        return observations.map { observation in
+            guard let candidate = observation.topCandidates(1).first else { return ("", 0) }
+            return (candidate.string, candidate.confidence)
+        }
+    }
+
+    // Vision's bounding boxes use a bottom-left origin. Leave a small
+    // border for glyphs and cap the temporary strip at 1,600 x 320 pixels.
+    private static func amountStrip(_ image: CGImage, normalized: CGRect) -> CGImage? {
+        let box = VNImageRectForNormalizedRect(normalized, image.width, image.height)
+        let top = CGFloat(image.height) - box.maxY
+        let bounds = CGRect(x: 0, y: 0, width: CGFloat(image.width), height: CGFloat(image.height))
+        let padded = CGRect(x: box.minX, y: top, width: box.width, height: box.height)
+            .insetBy(dx: -box.height * 0.45, dy: -box.height * 0.30).integral.intersection(bounds)
+        guard !padded.isEmpty, let strip = image.cropping(to: padded) else { return nil }
+        let scale = min(3, 1_600 / padded.width, 320 / padded.height)
+        let width = Int(padded.width * scale)
+        let height = Int(padded.height * scale)
+        guard width > 0, height > 0, let context = CGContext(
+            data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+            space: CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue
+        ) else { return nil }
+        let rect = CGRect(x: 0, y: 0, width: CGFloat(width), height: CGFloat(height))
+        context.interpolationQuality = .high
+        context.draw(strip, in: rect)
+        // Some banks print the currency and amount in white on a dark bar.
+        // Invert that strip for the second pass, preserving all glyphs.
+        if let pixel = context.data?.assumingMemoryBound(to: UInt8.self),
+           Int(pixel[0]) + Int(pixel[1]) + Int(pixel[2]) < 3 * 128 {
+            context.setBlendMode(.difference)
+            context.setFillColor(gray: 1, alpha: 1)
+            context.fill(rect)
+        }
+        guard let rendered = context.makeImage(),
+              let bytes = context.data?.assumingMemoryBound(to: UInt8.self) else { return context.makeImage() }
+        let pixels = UnsafeBufferPointer(start: bytes, count: height * context.bytesPerRow)
+        guard let gap = PaymentAmountCheck.blankGap(
+            in: pixels, width: width, height: height, stride: context.bytesPerRow
+        ) else { return rendered }
+
+        // Closing a very wide column gap lets the numeric model read the
+        // currency and number together, without stretching either field.
+        let tail = CGRect(x: CGFloat(gap.upperBound), y: 0,
+                          width: CGFloat(width - gap.upperBound), height: CGFloat(height))
+        guard let right = rendered.cropping(to: tail) else { return rendered }
+        context.setBlendMode(.copy)
+        context.draw(right, in: tail.offsetBy(dx: -CGFloat(gap.count), dy: 0))
+        let compact = CGRect(x: 0, y: 0, width: CGFloat(width - gap.count), height: CGFloat(height))
+        return context.makeImage()?.cropping(to: compact) ?? rendered
     }
 }

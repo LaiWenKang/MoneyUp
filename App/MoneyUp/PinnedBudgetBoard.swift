@@ -174,6 +174,12 @@ struct PinnedBudgetRow: View {
                     elapsed: monthElapsed,
                     announcesStatus: false
                 )
+                if Self.shouldWarn(used: value, elapsed: monthElapsed, purpose: summary.purpose),
+                   !hidesAmounts, model.displayPreferences.showsGuidance(for: summary.id) {
+                    Label("today.pinned.running_low", systemImage: "exclamationmark.circle")
+                        .font(.footnote.weight(.medium))
+                        .foregroundStyle(Color.moneyUpWarning)
+                }
             } else if case let .unavailable(issue)? = ratio {
                 DerivedValueUnavailableView(issue: issue)
             }
@@ -182,6 +188,13 @@ struct PinnedBudgetRow: View {
         }
         .padding(.vertical, 3)
         .accessibilityElement(children: .combine)
+    }
+
+    // At least 90% used, ten percentage points ahead of the calendar.
+    // An exhausted budget already has its own exact status.
+    static func shouldWarn(used: Double, elapsed: Double, purpose: BudgetPurpose) -> Bool {
+        purpose == .flexible && (0.9..<1).contains(used)
+            && (0...1).contains(elapsed) && used >= elapsed + 0.1
     }
 
     @ViewBuilder

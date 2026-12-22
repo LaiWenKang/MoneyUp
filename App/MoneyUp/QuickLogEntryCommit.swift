@@ -36,6 +36,15 @@ extension QuickLogEntryView {
         guard !isUndoing else { return }
         guard !isSaving, canSave else { return }
         guard let amount, let accountID else { return }
+        if let seed = bankEntrySeed, let payment = seed.payment {
+            guard model.canReviewSpending, seed.paymentBookRevision == model.logicalBookRevision,
+                  payment.canReview(at: Date()), sourceAccounts.contains(where: {
+                      $0.id == accountID && $0.currency == payment.money.currency
+                  }) else {
+                errorMessage = AppLocalization.string("shared.expired")
+                return
+            }
+        }
         var performanceInterval = MoneyUpPerformanceSignposts.begin(
             .transactionSaveToPublication
         )
@@ -70,6 +79,7 @@ extension QuickLogEntryView {
 
             completeSuccessfulSave(entryID: savedEntryID)
             if dismissAfterSave {
+                bankEntrySeed?.onSaved?()
                 dismiss()
             }
             // This is the exact SwiftUI state-publication/dismissal-request
@@ -259,17 +269,18 @@ extension QuickLogEntryView {
                 argument: "\(AppLocalization.string("quick_log.saved")). \(AppLocalization.string("action.undo"))"
             )
         }
+    }
 
-        Task {
-            try? await Task.sleep(for: .seconds(6))
-            guard !isUndoing, !isSaving, !isNamingFavourite, openingSavedEntryID != entryID,
-                  lastSavedEntryID == entryID else { return }
-            // VoiceOver and Switch Control users dismiss the persistent
-            // correction affordance explicitly, so it cannot vanish before
-            // they reach Undo. Voice Control has no public signal to read.
-            guard !isVoiceOverEnabled, !isSwitchControlEnabled else { return }
-            updateSavedEntry(nil)
-        }
+    /// The clock restarts after collapsing More. Never dismiss while the user
+    /// is interacting with a saved entry, or while assistive controls need it.
+    func dismissSavedBannerIfIdle(_ id: UUID) async {
+        guard expandedSaveID == nil, !isNamingFavourite, openingSavedEntryID == nil,
+              !showsUndoneConfirmation, !isSaving, !isUndoing else { return }
+        do { try await Task.sleep(for: .seconds(6)) } catch { return }
+        guard !Task.isCancelled, lastSavedEntryID == id, expandedSaveID == nil, !isNamingFavourite,
+              openingSavedEntryID == nil, !isSaving, !isUndoing, !showsUndoneConfirmation,
+              !isVoiceOverEnabled, !isSwitchControlEnabled else { return }
+        updateSavedEntry(nil)
     }
 
     /// Clears the fields that belonged to the transaction just saved.
@@ -342,6 +353,7 @@ extension QuickLogEntryView {
     }
 
     func updateSavedEntry(_ entryID: UUID?) {
+        expandedSaveID = nil
         showsUndoneConfirmation = false
         if entryID == nil { savedForm = nil }
         if let animation = MoneyUpMotion.animation(

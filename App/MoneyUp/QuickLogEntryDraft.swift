@@ -260,7 +260,10 @@ extension QuickLogEntryView {
         case .smartEntry:
             isHandlingFocusedLaunch = true
             focusedField = .smartEntry
-            if let words {
+            if let words, BankShortcut.isBankInput(words) {
+                dismissKeyboard()
+                beginReceiptScan(.bankText(words))
+            } else if let words {
                 trackedBinding($smartText, \.smartText, refreshesOccurrenceDate: true).wrappedValue = words
                 readPrefilledWords(words)
             }

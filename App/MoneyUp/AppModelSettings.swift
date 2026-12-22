@@ -188,7 +188,7 @@ extension AppModel {
                 deleteDatabaseKey: deleteDatabaseKey,
                 lockedCaptureStore: lockedCaptureStore,
                 removeKeyCliffRecoveryArtifacts: { try KeyCliffRecoveryTransaction.removeAll(for: databaseURL) },
-                eraseCloudBackupState: { try await self.eraseCloudBackupLocalStateIfProduction() },
+                erasePrivateState: { try await self.erasePrivateStateIfProduction() },
                 eraseLockedFavourites: { [lockedFavouriteStore] in try await lockedFavouriteStore.eraseAll() },
                 clearEraseIntent: dataEraseIntent.clear
             )

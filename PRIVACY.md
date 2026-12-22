@@ -53,9 +53,9 @@ until it is delivered or cleared. The reminder choices (which reminders, at what
 time, and that switch) are stored on the device and contain no amount, name, or
 identifier from the book.
 
-MoneyUp's local App Group has an exact three-artifact allowlist: the chosen
-non-financial app-language preference; one atomic, versioned schema-4 Budget
-Status/Smart Overview snapshot when the user explicitly enables summaries; and
+MoneyUp's widget uses three items in the local App Group. These are the chosen
+non-financial app-language preference, one atomic versioned schema-4 Budget
+Status/Smart Overview snapshot when the user explicitly enables summaries and
 one bounded data-free quick-action ingress JSON file. The snapshot may contain state, a bounded
 reporting-period token, bounded budget and allowance percentages, bounded review
 and active expense-commitment counts, expiry, and a reporting-calendar-derived
@@ -63,10 +63,22 @@ relative due-day distance. The ingress file contains only schema/authority
 metadata, admission state, opaque handoff tokens, and one of six fixed action
 types. Neither contains an
 exact due date, amount, payee, account name, holding, symbol, quote, balance,
-transaction/book/ledger identifier, note, attachment, or extracted evidence;
-no other App Group key or file is approved. Disabling summaries or erasing the
+transaction/book/ledger identifier, note, attachment, or extracted evidence. Disabling summaries or erasing the
 book removes the snapshot, and erase/restore boundaries invalidate old action
 requests. Quick-action widget timelines remain free of financial values.
+
+The 0.7.7 share extension reads one image, one single-page PDF or payment
+text that you share with MoneyUp. It processes that input locally. If you
+choose Add to MoneyUp inbox, the extension encrypts the proposed amount,
+currency, optional merchant and date with the app's public key. The App Group
+also holds that public key and at most 12 encrypted drafts with random file
+names. The source document, raw text, bank identifiers and ledger key are
+excluded. Only the unlocked MoneyUp app reviews these drafts. They expire
+after 24 hours, are cleaned up when the inbox reopens, and are removed after
+saving, discarding or erasing local data. The inbox is excluded from backups.
+A new book with a different creation time invalidates the old inbox.
+Usual-account suggestions use recent entries locally and stop when either
+private insights or merchant suggestions are disabled. A review never posts automatically.
 
 Home Screen quick actions, the optional Focus filter, and Siri Suggestions carry
 no book data. A quick action carries only the name of a fixed action (such as
@@ -248,16 +260,24 @@ MoneyUp 在设备上读取扫描结果，不会将其保存到照片图库，也
 设置将文字保存在设备上，直到送达或被清除。提醒设置（开启了哪些提醒、提醒时间
 以及该开关）保存在设备上，不含账本中的任何金额、名称或标识符。
 
-MoneyUp 的本机 App Group 只允许三类资料：非财务性的应用语言偏好；用户明确
+MoneyUp 的小组件在本机 App Group 使用三类资料，包括非财务性的应用语言偏好、用户明确
 启用小组件摘要后，为“预算状态”和“智能概览”写入的一个原子化、带版本的
 schema 4 快照；以及一个有界的快捷操作接入文件。快照可包含状态、有界的报告期标记、
 预算与津贴百分比、待检查项与有效支出承诺数量、到期时间，以及根据报告日历
 计算的相对到期天数。该 JSON 接入文件不含财务资料，只包含架构版本／权限元数据、
 接纳状态、不透明交接令牌与六种固定操作之一。
 两者均不含精确到期日期、金额、商户、账户名称、持仓、证券代码、行情、余额、交易／
-账本标识符、备注、附件或提取的证据；不允许其他 App Group 键或文件。关闭摘要或抹掉
+账本标识符、备注、附件或提取的证据。关闭摘要或抹掉
 账本会删除快照，抹掉／恢复边界会使旧快捷操作请求失效。快捷操作小组件的时间线
 仍不包含任何财务数值。
+
+0.7.7 的分享扩展在本机读取你主动分享的一张图片、一页 PDF 或付款文字。
+选择「加入 MoneyUp 待核对」后，扩展使用主应用的公钥加密金额、币种、可选商家和日期。
+共享容器内的独立目录只保存该公钥和最多 12 份随机命名的加密草稿，不保存原件、
+原始文字、银行标识或账本密钥，不纳入备份。只有解锁后的主应用能打开草稿。
+草稿在 24 小时后过期，下次打开收件箱时清理。保存、丢弃或抹掉数据时会移除相应草稿。
+切换到创建时间不同的账本会使旧收件箱失效。常用账户建议仅在本机根据近期交易计算，
+关闭智能分析或商家建议即可停用。收件箱不会自动记账。
 
 主屏幕快捷操作、可选的专注模式过滤器和 Siri 建议均不携带账本数据。快捷操作只
 包含固定操作的名称（例如“快速支出”），并经过与小组件相同的无数据交接。专注模式

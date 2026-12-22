@@ -1,0 +1,326 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "share.close": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Close"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "关闭"
+          }
+        }
+      }
+    },
+    "share.loading": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reading on this device…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在本机识别…"
+          }
+        }
+      }
+    },
+    "share.unavailable": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No draft added"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未添加草稿"
+          }
+        }
+      }
+    },
+    "share.payment": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Payment receipt"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "付款回执"
+          }
+        }
+      }
+    },
+    "share.add": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add to MoneyUp inbox"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "加入 MoneyUp 待核对"
+          }
+        }
+      }
+    },
+    "share.next": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check the amount now. Open MoneyUp within 24 hours to choose an account and save. The original stays out of your inbox."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请先核对金额。24 小时内打开 MoneyUp，确认账户后保存。原件不会存入待核对列表。"
+          }
+        }
+      }
+    },
+    "share.date": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check the date in MoneyUp"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请在 MoneyUp 核对日期"
+          }
+        }
+      }
+    },
+    "share.transfer": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check whether this was a transfer"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请核对是否为转账"
+          }
+        }
+      }
+    },
+    "share.show": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show payment details"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "显示付款信息"
+          }
+        }
+      }
+    },
+    "share.hide": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hide payment details"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "隐藏付款信息"
+          }
+        }
+      }
+    },
+    "share.setup": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open and unlock MoneyUp once to prepare your private inbox, then share again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请先打开并解锁一次 MoneyUp，启用加密收件箱后再分享。"
+          }
+        }
+      }
+    },
+    "share.full": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "There are 12 receipts waiting. Open MoneyUp and review them before sharing another."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已有 12 张回执待核对。请先打开 MoneyUp 处理，再分享新回执。"
+          }
+        }
+      }
+    },
+    "share.unsupported": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Share one payment screenshot, a single unencrypted PDF page or payment text. For other layouts, use Log in MoneyUp."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请分享一张付款截图、单页未加密 PDF 或一段付款文字。其他版式可在 MoneyUp 的记账页手动核对。"
+          }
+        }
+      }
+    },
+    "share.status": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The payment status is unclear or incomplete. Check the final debit with your bank before recording it."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法确认付款是否已完成。请先到银行 App 核对最终扣款。"
+          }
+        }
+      }
+    },
+    "share.amount_error": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check the amount and currency with your bank. One labelled MYR or SGD payment is required."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请向银行核对金额与币种。回执上需有一笔明确标注的马币或新币付款。"
+          }
+        }
+      }
+    },
+    "share.limit": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a single clear receipt of 8 MB or less. Use Bank reconciliation for statements."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请选择不超过 8 MB 的单张清晰回执。银行流水请使用「银行对账」。"
+          }
+        }
+      }
+    },
+    "share.storage": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The private inbox could not be reached. Unlock MoneyUp and try again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂时无法访问加密收件箱，请解锁 MoneyUp 后重试。"
+          }
+        }
+      }
+    },
+    "scan.error_locked": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This PDF is password-protected. Remove the password, then try again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此 PDF 受密码保护。请先移除密码，然后重试。"
+          }
+        }
+      }
+    },
+    "scan.error_unreadable": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "That receipt could not be read."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法读取该收据。"
+          }
+        }
+      }
+    },
+    "scan.error_no_text": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No text was found in that receipt."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "收据中未找到文字。"
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}

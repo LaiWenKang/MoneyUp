@@ -5,6 +5,7 @@ import SwiftUI
 struct PaymentAutomationGuide: View {
     var body: some View {
         List {
+            BankAutomationGuide()
             Section {
                 Text("bank_receipt.trigger")
                 Text("bank_receipt.menu")

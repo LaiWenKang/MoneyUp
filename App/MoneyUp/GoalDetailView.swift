@@ -57,7 +57,13 @@ struct GoalDetailView: View {
                         Text(maskingAmounts: formattedMoney(summary.remaining)).moneyUpFinancialValue(.prominent)
                     }
                 }
-                LabeledContent("goal.balance", maskingAmounts: formattedMoney(summary.balance))
+                LabeledContent("goal.balance") {
+                    if !hidesAmounts {
+                        GoalWatermark(fraction: NSDecimalNumber(decimal: summary.progress).doubleValue)
+                    }
+                    Text(maskingAmounts: formattedMoney(summary.balance))
+                }
+                if !hidesAmounts { GoalPace(goal: goal, summary: summary) }
                 LabeledContent("goal.target", maskingAmounts: formattedMoney(summary.target))
                 LabeledContent("goal.reset_rule") { Text(goal.resetRule.titleKey) }
                 LabeledContent("goal.target_date") {

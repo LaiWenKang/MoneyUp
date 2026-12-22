@@ -149,7 +149,7 @@ struct QuickLogFavouritesStrip: View {
 
     var body: some View {
         if isVisible {
-            // One compact row at the top of the amount card: no header, no
+            // One compact row inside the amount card: no header, no
             // extra section, so Log keeps its height.
             ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
@@ -240,11 +240,11 @@ struct QuickLogFavouritesStrip: View {
                 systemImage: "plus"
             )
             .font(.subheadline.weight(.semibold))
-            .foregroundStyle(Color.moneyUpAction)
+            .foregroundStyle(Color.accentColor)
             .padding(.horizontal, 14)
             .frame(minHeight: 44)
             .overlay(
-                Capsule().strokeBorder(Color.moneyUpAction.opacity(0.35),
+                Capsule().strokeBorder(Color.accentColor.opacity(0.35),
                                        style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
             )
             .contentShape(Capsule())
@@ -364,7 +364,7 @@ struct SaveAsFavouriteButton: View {
                 .frame(minWidth: 44, minHeight: 44)
         }
         .buttonStyle(.plain)
-        .foregroundStyle(Color.moneyUpAction)
+        .foregroundStyle(Color.accentColor)
         .accessibilityLabel("favourites.save_as")
         .accessibilityIdentifier("log-save-as-favourite")
         .sheet(isPresented: $isPresenting) {

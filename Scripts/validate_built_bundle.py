@@ -68,6 +68,24 @@ def validate(args: argparse.Namespace) -> None:
     if not widget.is_dir():
         fail("MoneyUpWidget.appex is missing from the containing app")
 
+    share = app / "PlugIns" / "MoneyUpShare.appex"
+    share_info = read_plist(share / "Info.plist")
+    require_bundle_metadata(share, share_info, "share", "XPC!")
+    require_value(share_info, "CFBundleIdentifier", args.app_bundle_id + ".Share", "share")
+    share_extension = share_info.get("NSExtension")
+    if not isinstance(share_extension, dict):
+        fail("share extension metadata missing")
+    require_value(share_extension, "NSExtensionPointIdentifier", "com.apple.share-services", "share")
+    require_value(share_extension, "NSExtensionPrincipalClass", "MoneyUpShare.ShareViewController", "share")
+    predicate = share_extension.get("NSExtensionAttributes", {}).get("NSExtensionActivationRule", "")
+    if not all(fragment in predicate for fragment in (
+        "public.image", "com.adobe.pdf", "public.plain-text", "$item.attachments.@count == 1",
+    )) or "TRUEPREDICATE" in predicate:
+        fail("share extension must accept one supported receipt")
+    if not (share / "PrivacyInfo.xcprivacy").is_file():
+        fail("share extension privacy manifest missing")
+    require_localizations(share, "share")
+
     app_info = read_plist(app / "Info.plist")
     widget_info = read_plist(widget / "Info.plist")
 
@@ -103,6 +121,7 @@ def validate(args: argparse.Namespace) -> None:
     ):
         require_value(app_info, key, expected, "app")
         require_value(widget_info, key, expected, "widget")
+        require_value(share_info, key, expected, "share")
 
     if not (app / "PrivacyInfo.xcprivacy").is_file():
         fail("PrivacyInfo.xcprivacy is missing from the built app")

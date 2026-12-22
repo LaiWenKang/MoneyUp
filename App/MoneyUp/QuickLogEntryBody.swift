@@ -31,8 +31,9 @@ extension QuickLogEntryView {
                 batchReviewControls
 
                 Section {
-                    favouritesSection
+                    if !model.quickLogFavourites.isEmpty { favouritesSection }
                     primaryAmountControl
+                    if model.quickLogFavourites.isEmpty { favouritesSection }
                 }
 
                 if !historyPreloads.isEmpty { Section { historyPreloadRows } }
@@ -238,6 +239,7 @@ extension QuickLogEntryView {
                 refreshUserActionTimeContext()
                 restoreDraftIfAvailable()
                 selectDefaults()
+                if !hasRestoredDraft { applyBankEntryIfNeeded() }
                 hasRestoredDraft = true
                 refreshUntouchedOccurrenceDate()
                 handleRequestedLaunch()

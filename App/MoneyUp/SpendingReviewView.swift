@@ -87,6 +87,16 @@ struct SpendingReviewContent: View {
     private var destinations: some View {
         Section {
             NavigationLink {
+                BankStatementView()
+            } label: {
+                Label("banks.title", systemImage: "doc.text.magnifyingglass")
+            }
+            NavigationLink {
+                MonthReviewView(snapshot: snapshot)
+            } label: {
+                Label("month.title", systemImage: "calendar.badge.clock")
+            }
+            NavigationLink {
                 PaydayReviewView(snapshot: snapshot)
             } label: {
                 Label("review.payday", systemImage: "calendar.badge.plus")
@@ -144,8 +154,9 @@ struct ReviewMoneyRow: View {
 
     var body: some View {
         LabeledContent(title) {
-            Text(verbatim: hidden ? MoneyAmountPrivacy.placeholder : formattedMoneyWithCurrencyCode(value))
+            Text(maskingAmounts: hidden ? MoneyAmountPrivacy.placeholder : formattedMoneyWithCurrencyCode(value))
                 .monospacedDigit()
+                .foregroundStyle(emphasized ? Color.primary : Color.moneyUpSecondary)
                 .privacySensitive()
         }
         .font(emphasized ? .headline : .body)

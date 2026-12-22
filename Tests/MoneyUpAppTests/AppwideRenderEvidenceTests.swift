@@ -135,6 +135,23 @@ final class AppwideRenderEvidenceTests: XCTestCase {
     }
 
     @MainActor
+    func testShareSheetForBothMarkets() async throws {
+        for (rail, amount, merchant, code) in [
+            ("SGQR", "SGD 12.50", "Orchid Cafe", "sg"),
+            ("DuitNow QR", "RM 18.50", "Kopi Corner", "my")
+        ] {
+            let item = try SharedPayment(
+                recognition: [rail, "Payment successful", "Amount: \(amount)", "Merchant: \(merchant)", "Transaction date: 01/12/2026"],
+                now: Date(), calendar: .current
+            )
+            await capture(PaymentShareCard(phase: .ready(item), busy: false, save: { _ in }, close: {})
+                .preferredColorScheme(code == "my" ? .light : .dark), name: "payment-share-\(code)",
+                width: code == "my" ? 375 : 390, height: 480,
+                language: code == "my" ? .simplifiedChinese : .english)
+        }
+    }
+
+    @MainActor
     func testSpendingReviewScreensRenderWithScheduledBillsAndIncome() async throws {
         let (fixture, model, snapshot) = try await makeFixture()
         defer { fixture.removeFiles() }
@@ -161,6 +178,10 @@ final class AppwideRenderEvidenceTests: XCTestCase {
         ]
         model.state = .ready
         XCTAssertTrue(model.canReviewSpending)
+        await capture(NavigationStack { BankStatementView() }
+            .environment(model).preferredColorScheme(.light), name: "bank-statement", language: .simplifiedChinese)
+        await capture(NavigationStack { MonthReviewView(snapshot: snapshot) }
+            .environment(model).preferredColorScheme(.dark), name: "month-review", width: 320)
         await capture(NavigationStack { SpendingReviewView() }
             .environment(model).environment(\.appReportingSnapshot, snapshot)
             .preferredColorScheme(.light), name: "spending-review", language: .simplifiedChinese)

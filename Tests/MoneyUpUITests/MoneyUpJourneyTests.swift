@@ -84,7 +84,15 @@ final class MoneyUpJourneyTests: XCTestCase {
         for attempt in 0..<3 {
             if attempt > 0 {
                 dismissKeyboard(app)
-                if !field.isHittable { bringIntoView(field, in: app) }
+                if !field.isHittable {
+                    bringIntoView(field, in: app)
+                } else if field.frame.maxY > app.frame.height * 0.8 {
+                    // AX sizes can leave a sliver hittable behind the pinned
+                    // Save bar. Centre the actual field before a second tap.
+                    let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.66))
+                    let to = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.39))
+                    from.press(forDuration: 0.05, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.2)
+                }
             }
             field.tap()
             let wait = XCTNSPredicateExpectation(predicate: focused, object: field)
@@ -125,7 +133,11 @@ final class MoneyUpJourneyTests: XCTestCase {
 
     func dismissKeyboard(_ app: XCUIApplication) {
         let dismiss = app.buttons["log-dismiss-keyboard"]
-        if dismiss.exists { dismiss.tap() }
+        guard dismiss.exists else { return }
+        dismiss.tap()
+        // Wait for the keyboard to leave the accessibility hierarchy before
+        // the next scroll measures the free space on a short display.
+        _ = app.keyboards.firstMatch.waitForNonExistence(timeout: 3)
     }
 
     func openSettings(_ app: XCUIApplication, label: String = "Settings",
@@ -210,8 +222,14 @@ final class MoneyUpJourneyTests: XCTestCase {
         app.buttons["log-save"].tap()
         let undo = app.buttons["log-undo"]
         expectTrue(undo.waitForExistence(timeout: timeout), "Saved confirmation did not appear")
-        expectTrue(app.buttons["log-review-saved"].exists, "Saved transaction has no review action")
         attachScreenshot(app, "journey-saved")
+        let more = app.buttons["log-saved-more"]
+        expectTrue(more.waitForExistence(timeout: timeout), "Saved transaction has no extra actions")
+        expectFalse(app.buttons["log-review-saved"].exists, "Secondary actions should start collapsed")
+        more.tap()
+        expectTrue(app.buttons["log-review-saved"].waitForExistence(timeout: timeout), "Missing review action")
+        attachScreenshot(app, "journey-saved-actions")
+        more.tap()
         undo.tap()
         // The banner confirms the removal where the save was confirmed, then leaves.
         expectTrue(app.staticTexts["Removed"].waitForExistence(timeout: timeout), "Undo was not confirmed")
@@ -219,6 +237,20 @@ final class MoneyUpJourneyTests: XCTestCase {
         eventually("value CONTAINS '12.5'", amount, "Undo did not return the entry to the form")
         attachScreenshot(app, "journey-undone-back-to-edit")
         expectTrue(undo.waitForNonExistence(timeout: timeout), "Undo did not remove the entry")
+    }
+
+    func testUndoKeepsTheAmountOfTheNextEntry() {
+        let app = launch()
+        let amount = openLog(app)
+        type("12", into: amount)
+        app.buttons["log-save"].tap()
+        let undo = app.buttons["log-undo"]
+        expectTrue(undo.waitForExistence(timeout: timeout))
+        type("37", into: amount)
+        undo.tap()
+        expectTrue(app.staticTexts["Removed"].waitForExistence(timeout: timeout))
+        eventually("value CONTAINS '37'", amount, "Undo overwrote the next draft")
+        attachScreenshot(app, "journey-next-amount-preserved")
     }
 
     func testFavouriteFillsTheFormAndSavesOnlyOnSave() {
@@ -238,6 +270,9 @@ final class MoneyUpJourneyTests: XCTestCase {
         type("4.5", into: openLog(app))
         type("Kopi", into: app.textFields["quick-log-payee"])
         app.buttons["log-save"].tap()
+        let more = app.buttons["log-saved-more"]
+        expectTrue(more.waitForExistence(timeout: timeout))
+        more.tap()
         let star = app.buttons["log-save-as-favourite"]
         expectTrue(star.waitForExistence(timeout: timeout))
         star.tap()

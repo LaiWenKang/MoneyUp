@@ -172,10 +172,10 @@ extension SQLCipherConnection {
                 """)
         }
         if cursor != nil {
-            predicates.append(
-                "(records.indexed_at < ? OR "
-                    + "(records.indexed_at = ? AND records.record_id < ?))"
-            )
+            // Both fields are non-null here. Use the same composite key as
+            // records_chronological so SQLite can seek directly past the
+            // cursor, including when many entries share one timestamp.
+            predicates.append("(records.indexed_at, records.record_id) < (?, ?)")
         }
         return predicates
     }
@@ -231,8 +231,6 @@ extension SQLCipherConnection {
         }
         if let cursor {
             let timestamp = cursor.occurredAt.timeIntervalSince1970
-            try bindDouble(timestamp, at: binding, to: statement)
-            binding += 1
             try bindDouble(timestamp, at: binding, to: statement)
             binding += 1
             try bindText(cursor.recordID, at: binding, to: statement)

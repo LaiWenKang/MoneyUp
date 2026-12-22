@@ -4,6 +4,50 @@ import MoneyUpPersistence
 import XCTest
 
 final class JournalPostingMatchTests: XCTestCase {
+    func testHistorySeekAcrossTiesGapsAndInclusiveStart() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let store = try EncryptedRecordStore(databaseURL: directory.appendingPathComponent("seek.db"),
+            key: Data(repeating: 0x42, count: 32))
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let account = UUID(), category = UUID()
+        let base = Date(timeIntervalSince1970: 1_783_411_200.125)
+        let amount = try Money(12.50, currency: CurrencyCode("MYR"))
+        var rows: [JournalEntry] = []
+        for group in [2, 0, 4, 1, 3] {
+            for _ in 0..<7 {
+                rows.append(try JournalEntry(
+                    kind: .expense, occurredAt: base.addingTimeInterval(Double(group) * 7.125),
+                    postings: [Posting(accountID: account, money: amount.negated),
+                               Posting(accountID: category, money: amount)]
+                ))
+            }
+        }
+        try await store.write(rows.map { try RecordWrite($0, id: $0.id.uuidString, in: .journalEntries) })
+        let ordered = rows.sorted {
+            if $0.occurredAt != $1.occurredAt { return $0.occurredAt > $1.occurredAt }
+            return $0.id.uuidString > $1.id.uuidString
+        }
+        let start = base.addingTimeInterval(7.125)
+        let end = base.addingTimeInterval(4 * 7.125)
+        for limit in [1, 4, 7, 8, 21, 80] {
+            var cursor: JournalEntryPageCursor?
+            var ids: [UUID] = []
+            repeat {
+                let page = try await store.fetchJournalEntryPage(
+                    startDate: start, endDateExclusive: end, after: cursor, limit: limit
+                )
+                XCTAssertTrue(page.issues.isEmpty)
+                XCTAssertFalse(page.entries.isEmpty)
+                ids += page.entries.map(\.id)
+                cursor = page.nextCursor
+                if ids.count > ordered.count || page.entries.isEmpty { break }
+            } while cursor != nil
+            XCTAssertEqual(ids, ordered.filter { start <= $0.occurredAt && $0.occurredAt < end }.map(\.id))
+            XCTAssertNil(cursor)
+        }
+        await store.close()
+    }
+
     func testExactPostingFilterPreservesPrecisionCurrencyAndCursorBoundaries() async throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         let store = try EncryptedRecordStore(databaseURL: directory.appendingPathComponent("fixture.db"),

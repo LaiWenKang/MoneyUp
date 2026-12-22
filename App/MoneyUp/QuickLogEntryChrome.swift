@@ -48,7 +48,7 @@ extension QuickLogEntryView {
         let stacked = dynamicTypeSize >= .xxLarge
         let layout = stacked
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
-            : AnyLayout(HStackLayout(spacing: 12))
+            : AnyLayout(HStackLayout(spacing: 4))
         return VStack(alignment: .leading, spacing: 4) {
             layout {
                 Label {
@@ -61,44 +61,28 @@ extension QuickLogEntryView {
                     QuickLogSavedGlyph(entryID: lastSavedEntryID, isUndone: showsUndoneConfirmation)
                 }
                 .foregroundStyle(.primary)
-                if !stacked { Spacer(minLength: 8) }
-                HStack(spacing: 12) {
-                    if stacked { Spacer(minLength: 0) }
-                    if !showsUndoneConfirmation, let lastSavedFavouriteCandidate {
-                        SaveAsFavouriteButton(
-                            candidate: lastSavedFavouriteCandidate,
-                            isPresenting: $isNamingFavourite
-                        )
-                        .disabled(isUndoing)
-                    }
-                    Button("action.undo") {
-                        Task { await undo(entryID: lastSavedEntryID) }
-                    }
-                    .accessibilityIdentifier("log-undo")
-                    .fontWeight(.semibold)
-                    .fixedSize(horizontal: true, vertical: true)
-                    .disabled(isUndoing || showsUndoneConfirmation)
-                    Button {
-                        updateSavedEntry(nil)
-                    } label: {
-                        Image(systemName: "xmark")
-                            .frame(minWidth: 44, minHeight: 44)
-                    }
-                    .buttonStyle(MoneyUpPressableButtonStyle())
-                    .accessibilityLabel("action.close")
-                    .disabled(isUndoing)
+                if !stacked { Spacer(minLength: 2) }
+                if !showsUndoneConfirmation {
+                    savedControls(id: lastSavedEntryID, stacked: stacked)
                 }
             }
-            if model.canReviewSpending, !showsUndoneConfirmation {
+            if model.canReviewSpending, !showsUndoneConfirmation, expandedSaveID == lastSavedEntryID {
+                Divider()
                 savedEntryActions(id: lastSavedEntryID)
+                    .transition(accessibilityReduceMotion ? .identity : .opacity)
             }
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 12)
+        .padding(.leading, 12)
+        .padding(.trailing, 4)
+        .padding(.vertical, 6)
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14))
         // The container (never the amount as a value) settles back to
         // full size once per new save; Reduce Motion keeps it still.
         .modifier(QuickLogSavedBannerPulse(entryID: lastSavedEntryID))
+        .task(id: expandedSaveID == nil && !isNamingFavourite && openingSavedEntryID == nil
+              && !showsUndoneConfirmation && !isUndoing && !isSaving ? lastSavedEntryID : nil) {
+            await dismissSavedBannerIfIdle(lastSavedEntryID)
+        }
         .padding(.horizontal, 12)
         .padding(.bottom, 4)
         .transition(
@@ -106,6 +90,51 @@ extension QuickLogEntryView {
                 reduceMotion: accessibilityReduceMotion
             )
         )
+    }
+
+    private func savedControls(id: UUID, stacked: Bool) -> some View {
+        let expanded = expandedSaveID == id
+        return HStack(spacing: stacked ? 14 : 4) {
+            if stacked { Spacer(minLength: 0) }
+            Button {
+                Task { await undo(entryID: id) }
+            } label: {
+                Text("action.undo")
+                    .fontWeight(.semibold)
+                    .fixedSize(horizontal: true, vertical: true)
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(Rectangle())
+            }
+            .foregroundStyle(Color.accentColor)
+            .accessibilityIdentifier("log-undo")
+            if model.canReviewSpending {
+                Button {
+                    withAnimation(MoneyUpMotion.animation(for: .stateChange, reduceMotion: accessibilityReduceMotion)) {
+                        expandedSaveID = expanded ? nil : id
+                    }
+                } label: {
+                    Image(systemName: expanded ? "chevron.up" : "ellipsis")
+                        .font(.body.weight(.semibold))
+                        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                        .frame(minWidth: 44, minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .foregroundStyle(Color.accentColor)
+                .accessibilityLabel(Text(LocalizedStringKey(expanded ? "save_review.collapse" : "save_review.more")))
+                .accessibilityIdentifier("log-saved-more")
+            }
+            Button {
+                updateSavedEntry(nil)
+            } label: {
+                Image(systemName: "xmark")
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(Rectangle())
+            }
+            .accessibilityLabel("action.close")
+        }
+        .buttonStyle(MoneyUpPressableButtonStyle())
+        .disabled(isUndoing || isSaving || openingSavedEntryID != nil)
     }
 
     /// A capture made while locked that could not open automatically because

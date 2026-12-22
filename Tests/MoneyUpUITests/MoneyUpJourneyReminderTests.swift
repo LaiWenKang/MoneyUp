@@ -168,9 +168,13 @@ extension MoneyUpJourneyTests {
 
     /// Moves the form about two fifths of a screen and stops dead. A swipe
     /// flings past whole rows; this keeps every row on two consecutive pages.
+    /// Start just inside the form's leading padding, outside its controls.
+    /// On SE at AX5 the bills time picker can otherwise receive every drag
+    /// at (187, 213) while the switch remains above the visible viewport.
     private func scrollFormPage(_ app: XCUIApplication, towardsTop: Bool = false) {
-        let high = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.72))
-        let low = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.32))
+        let x = 24 / app.frame.width
+        let high = app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.72))
+        let low = app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.32))
         let (from, to) = towardsTop ? (low, high) : (high, low)
         from.press(forDuration: 0.1, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.4)
     }
@@ -178,8 +182,9 @@ extension MoneyUpJourneyTests {
     /// Moves the form about half a screen and stops dead, faster
     /// than `scrollFormPage`, for looking for a row rather than auditing it.
     private func searchFormPage(_ app: XCUIApplication, towardsTop: Bool) {
-        let high = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.76))
-        let low = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.22))
+        let x = 24 / app.frame.width
+        let high = app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.76))
+        let low = app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.22))
         let (from, to) = towardsTop ? (low, high) : (high, low)
         from.press(forDuration: 0.05, thenDragTo: to, withVelocity: .default, thenHoldForDuration: 0.3)
     }
@@ -412,6 +417,15 @@ extension MoneyUpJourneyTests {
         let addTime = app.staticTexts["Add another time"]
         expectTrue(addTime.exists && addTime.frame.height > 90,
                    "Add another time is cut to one line at AX5: \(addTime.exists ? "\(addTime.frame)" : "missing")")
+        // At AX5 on an SE the form spans fourteen screens. We just visited
+        // Add another time, so the first audit stop is above us. Return in
+        // overlapping pages until that row loads, then let reveal check its
+        // actual hit target and the audit measure every stop as usual.
+        let bills = app.switches["settings-reminders-bills"]
+        for _ in 0..<28 {
+            if bills.exists { break }
+            searchFormPage(app, towardsTop: true)
+        }
         let cutOff = try checkReminderStops(app, [.textClipped], screen: "Reminders AX5", stops: [
             "settings-reminders-bills", "settings-reminders-lead-2", "settings-reminders-remove-time-1",
             "settings-reminders-weekday-4", "settings-reminders-weekly-day", "settings-reminders-snooze",

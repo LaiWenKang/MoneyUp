@@ -57,7 +57,13 @@ extension MoneyUpJourneyTests {
         attachScreenshot(app, "journey-receipt-actions")
         expectTrue(attach.isHittable, "Attach is covered")
         attach.tap()
-        expectTrue(app.buttons["quick-log-attach-photo"].waitForExistence(timeout: timeout),
+        // Dismissing the amount keypad can absorb the first menu tap on SE.
+        // Avoid closing the menu if either action has already appeared.
+        let photos = app.buttons["quick-log-attach-photo"]
+        if !photos.waitForExistence(timeout: 3), !app.buttons["quick-log-attach-file"].exists, attach.isHittable {
+            attach.tap()
+        }
+        expectTrue(photos.waitForExistence(timeout: timeout),
                    "Attach does not offer Photos")
         expectTrue(app.buttons["quick-log-attach-file"].exists, "Attach does not offer Files")
         attachScreenshot(app, "journey-receipt-attach-menu")
