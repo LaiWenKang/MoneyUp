@@ -89,4 +89,23 @@ extension SharedPaymentTests {
         pixels[4 * 80 + 11 * stride] = 0
         XCTAssertEqual(gap(pixels), 87..<194)
     }
+
+    func testSeparateCurrencyNeedsTwoMatchingReadsAndUnchangedDigits() {
+        let valid: [(String, Float)] = [("SGD", 1), ("10.00", 1)]
+        let lines = ["Successful", "Amount in", "10.00"]
+        XCTAssertEqual(PaymentAmountCheck.separateColumn(lines: lines, scores: [1, 1, 1]), 2)
+        XCTAssertNil(PaymentAmountCheck.separateColumn(lines: lines, scores: [0.3, 1, 1]))
+        for amount in ["SCD 10.00", "$10.00", "USD 10.00", "10.00 100.00", "10.0O", "-10.00", "SGD"] {
+            XCTAssertNil(PaymentAmountCheck.separateColumn(lines: ["Amount in", amount], scores: [1, 1]))
+        }
+        let confirmed = PaymentAmountCheck.confirmedColumn(digits: "10.00", accurate: valid, fast: [("SGD 10.00", 0.75)])
+        XCTAssertEqual(confirmed?.line, "SGD 10.00")
+        XCTAssertEqual(confirmed?.score, 0.75)
+        for bad: [(String, Float)] in [
+            [], [("10.00", 1)], [("SGD 10.01", 1)], [("MYR 10.00", 1)], [("SGD", 0.3), ("10.00", 1)]
+        ] {
+            XCTAssertNil(PaymentAmountCheck.confirmedColumn(digits: "10.00", accurate: valid, fast: bad))
+        }
+        XCTAssertNil(PaymentAmountCheck.confirmedColumn(digits: "90.00", accurate: valid, fast: valid))
+    }
 }

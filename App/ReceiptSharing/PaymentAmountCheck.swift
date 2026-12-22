@@ -1,7 +1,7 @@
 import Foundation
 
 /// A separate read can support one weak amount line. It must never supply
-/// missing text, repair a digit, resolve conflicting currencies or rehabilitate
+/// missing digits, repair a digit, resolve conflicting currencies or rehabilitate
 /// a weak status. The bank parser still validates the full original page.
 enum PaymentAmountCheck {
     static func candidate(lines: [String], scores: [Float]) -> Int? {
@@ -52,5 +52,31 @@ enum PaymentAmountCheck {
         let margin = max(2, height / 4)
         guard right - left > 2 * margin else { return nil }
         return (left + margin)..<(right - margin)
+    }
+
+    /// A numeric-only row may have a currency in a distant left column.
+    /// Consider only one explicit "Amount in" with strong original digits.
+    /// Unknown currency text on that row or a weak status is a veto.
+    static func separateColumn(lines: [String], scores: [Float]) -> Int? {
+        guard lines.count == scores.count, lines.count <= 100,
+              scores.allSatisfy({ (0.5...1).contains($0) }) else { return nil }
+        let anchors = lines.indices.filter { lines[$0].lowercased() == "amount in" }
+        guard anchors.count == 1, let anchor = anchors.first, anchor + 1 < lines.count,
+              lines[anchor + 1].range(
+                of: #"^(?:[0-9]{1,3}(?:,[0-9]{3}){1,3}|[0-9]{1,12})\.[0-9]{2}$"#,
+                options: .regularExpression
+              ) != nil else { return nil }
+        return anchor + 1
+    }
+
+    static func confirmedColumn(
+        digits: String, accurate: [(String, Float)], fast: [(String, Float)]
+    ) -> (line: String, score: Float)? {
+        let text = accurate.map(\.0).joined(separator: " ")
+        guard ["SGD", "MYR", "RM", "S$"].contains(where: { text == $0 + " " + digits }),
+              let a = corroboratedScore(original: text, fragments: accurate),
+              let b = corroboratedScore(original: text, fragments: fast)
+        else { return nil }
+        return (text, min(a, b))
     }
 }

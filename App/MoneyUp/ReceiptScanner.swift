@@ -163,7 +163,7 @@ private final class ReceiptRecognitionRace: @unchecked Sendable {
 /// state, never the expensive Vision work itself.
 private final class ReceiptRecognitionOperation: @unchecked Sendable {
     private struct OCRResult {
-        let lines: [String]
+        var lines: [String]
         let meanConfidence: Float
         var lineConfidences: [Float]
         let lineBounds: [CGRect]
@@ -568,8 +568,26 @@ private final class ReceiptRecognitionOperation: @unchecked Sendable {
     }
 
     /// Recheck the *same* row with an independent, English numeric pass.
-    /// No line is dropped. Never select a different row or change its text.
+    /// No line is dropped. Never select a different row or change its digits.
     private func recheckPaymentAmount(in image: CGImage, result: OCRResult) throws -> OCRResult {
+        // When Vision only reported the number on the right, read the full
+        // row in both models. Never borrow a currency from a different row.
+        if let index = PaymentAmountCheck.separateColumn(lines: result.lines, scores: result.lineConfidences) {
+            let amount = result.lineBounds[index]
+            let label = result.lineBounds[index - 1]
+            guard amount.minX > 0.5, label.maxX < amount.minX else { return result }
+            let row = CGRect(x: 0, y: amount.minY, width: 1, height: amount.height)
+            guard let strip = Self.amountStrip(image, normalized: row) else { return result }
+            let first = try amountReadings(strip, level: .accurate)
+            let second = try amountReadings(strip, level: .fast)
+            guard let match = PaymentAmountCheck.confirmedColumn(
+                digits: result.lines[index], accurate: first, fast: second
+            ) else { return result }
+            var checked = result
+            checked.lines[index] = match.line
+            checked.lineConfidences[index] = min(result.lineConfidences[index], match.score)
+            return checked
+        }
         guard let index = PaymentAmountCheck.candidate(lines: result.lines, scores: result.lineConfidences),
               let focus = Self.amountStrip(image, normalized: result.lineBounds[index]) else { return result }
         let original = result.lines[index]

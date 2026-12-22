@@ -157,8 +157,16 @@ enum BankReceipt {
             let rows = Set(lines.map { $0.lowercased() })
             if text.contains("paynow"),
                rows.contains("you have sent money to") || rows.contains("transferred") { return .payNow }
-            if rows.contains("transfer - mobile"), text.contains("reference no"),
-               rows.contains("to") || text.contains("new transfer") { return .mobileTransfer }
+            // Vision can change a separator to an en dash or remove
+            // surrounding spaces. Require independent transfer context.
+            let mobile = rows.contains {
+                $0.range(of: #"^transfer(?:\s*[-‐‑–—−]\s*|\s+)mobile$"#, options: .regularExpression) != nil
+            }
+            let transferDetails = text.contains("reference no") || text.contains("reference number")
+                || (rows.contains("comments") && rows.contains("back to home"))
+                || rows.contains("uniplus account")
+            if mobile, transferDetails,
+               !rows.isDisjoint(with: ["to", "from", "new transfer", "back to home"]) { return .mobileTransfer }
             if text.contains("duitnow to account"), rows.contains("transaction summary") { return .duitNowSummary }
             if rows.contains("payment completed"), text.contains("recipient reference"),
                text.contains("qr payment"), text.contains("make another transfer") { return .qrPayment }

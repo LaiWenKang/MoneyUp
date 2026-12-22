@@ -150,6 +150,12 @@ extension SharedPaymentTests {
         XCTAssertEqual(try readPublicSample(ocbc).money.amount, 50)
         let uob = ["@ Successful", "20.00 SGD", "To", "From", "Transfer - Mobile", "Reference no."]
         XCTAssertEqual(try readPublicSample(uob).money.amount, 20)
+        for label in ["Transfer–Mobile", "Transfer— Mobile", "Transfer -Mobile", "Transfer Mobile"] {
+            let visible = ["Successful", "20.00 SGD", "From", "UniPlus Account", label, "Back to Home"]
+            XCTAssertEqual(try readPublicSample(visible).money.amount, 20)
+            XCTAssertThrowsError(try readPublicSample(visible + ["Pending"]))
+        }
+        XCTAssertThrowsError(try readPublicSample(["Successful", "20.00 SGD", "Transfer Mobile"]))
         let hsbc = ["Payment completed", "Amount 38.00 MYR", "Recipient reference QR PAYMENT", "Make another transfer"]
         XCTAssertEqual(try readPublicSample(hsbc).money.amount, 38)
         for rows in [
