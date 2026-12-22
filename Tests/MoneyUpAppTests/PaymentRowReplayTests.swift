@@ -16,6 +16,7 @@ extension SharedPaymentTests {
         XCTAssertEqual(Set(samples.map(\.key)).count, 14)
         for form in Form.allCases {
             var matched = Set<String>()
+            var acceptedKeys = Set<String>()
             for sample in samples {
                 let title = "Payment rows \(form.rawValue) \(sample.key)"
                 let data = try paymentFixture(sample.key, lines: sample.lines, form: form)
@@ -30,6 +31,7 @@ extension SharedPaymentTests {
                     XCTAssertEqual(result.money.amount, item.amount, title)
                     XCTAssertNil(result.merchant, title)
                     matched.insert(item.code)
+                    acceptedKeys.insert(item.key)
                     print(title + " accepted")
                 } catch let problem as SharedPayment.Problem {
                     let outcome = item == nil ? "blocked" : "missed"
@@ -42,6 +44,13 @@ extension SharedPaymentTests {
                 }
             }
             XCTAssertEqual(matched, Set(["MYR", "SGD"]), form.rawValue)
+            #if MONEYUP_SHARE
+            // Hold each measured bank layout to its own baseline. Report the
+            // government teaching simulator separately from banks.
+            for example in completions where example.key != "simulator" {
+                XCTAssertTrue(acceptedKeys.contains(example.key), form.rawValue + " " + example.key)
+            }
+            #endif
         }
     }
 

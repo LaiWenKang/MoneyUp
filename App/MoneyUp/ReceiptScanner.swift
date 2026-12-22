@@ -638,6 +638,21 @@ private final class ReceiptRecognitionOperation: @unchecked Sendable {
             context.setFillColor(gray: 1, alpha: 1)
             context.fill(rect)
         }
-        return context.makeImage()
+        guard let rendered = context.makeImage(),
+              let bytes = context.data?.assumingMemoryBound(to: UInt8.self) else { return context.makeImage() }
+        let pixels = UnsafeBufferPointer(start: bytes, count: height * context.bytesPerRow)
+        guard let gap = PaymentAmountCheck.blankGap(
+            in: pixels, width: width, height: height, stride: context.bytesPerRow
+        ) else { return rendered }
+
+        // Closing a very wide column gap lets the numeric model read the
+        // currency and number together, without stretching either field.
+        let tail = CGRect(x: CGFloat(gap.upperBound), y: 0,
+                          width: CGFloat(width - gap.upperBound), height: CGFloat(height))
+        guard let right = rendered.cropping(to: tail) else { return rendered }
+        context.setBlendMode(.copy)
+        context.draw(right, in: tail.offsetBy(dx: -CGFloat(gap.count), dy: 0))
+        let compact = CGRect(x: 0, y: 0, width: CGFloat(width - gap.count), height: CGFloat(height))
+        return context.makeImage()?.cropping(to: compact) ?? rendered
     }
 }

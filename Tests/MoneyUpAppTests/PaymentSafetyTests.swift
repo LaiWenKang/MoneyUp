@@ -68,4 +68,25 @@ extension SharedPaymentTests {
             XCTAssertNil(PaymentAmountCheck.corroboratedScore(original: original, fragments: candidate))
         }
     }
+
+    func testAmountRecheckOnlyCompactsAnEmptyColumnGap() {
+        let width = 240, height = 24, stride = 4 * width + 16
+        var pixels = [UInt8](repeating: 120, count: stride * height)
+        func gap(_ buffer: [UInt8]) -> Range<Int>? {
+            buffer.withUnsafeBufferPointer {
+                PaymentAmountCheck.blankGap(in: $0, width: width, height: height, stride: stride)
+            }
+        }
+        XCTAssertNil(gap([]))
+        XCTAssertNil(gap(pixels))
+        pixels[4 * 38] = 255
+        pixels[4 * 200 + 8 * stride] = 255
+        XCTAssertEqual(gap(pixels), 45..<194)
+        // A dot or dash in the middle must not disappear into the gap.
+        pixels[4 * 120 + 13 * stride] = 10
+        XCTAssertNil(gap(pixels))
+        pixels[4 * 120 + 13 * stride] = 120
+        pixels[4 * 80 + 11 * stride] = 0
+        XCTAssertEqual(gap(pixels), 87..<194)
+    }
 }

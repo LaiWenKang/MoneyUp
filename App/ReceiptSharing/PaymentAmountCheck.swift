@@ -23,4 +23,34 @@ enum PaymentAmountCheck {
               original == fragments.map(\.0).joined(separator: " ") else { return nil }
         return fragments.map(\.1).min()
     }
+
+    /// Find uninterrupted, uniform background between two far-apart fields.
+    /// The input is the bounded, four-byte RGBA scratch buffer for one row.
+    /// Leave a space around each field. Never skip a glyph, sign or separator.
+    static func blankGap(
+        in pixels: UnsafeBufferPointer<UInt8>, width: Int, height: Int, stride: Int
+    ) -> Range<Int>? {
+        guard (1...1_600).contains(width), (1...320).contains(height), width >= height * 6,
+              stride >= 4 * width, stride <= pixels.count / height else { return nil }
+        let middle = width / 2
+        let reference = middle * 4
+        func isBlank(_ x: Int) -> Bool {
+            for y in 0..<height {
+                let offset = y * stride + 4 * x
+                for channel in 0..<4 where abs(Int(pixels[offset + channel]) - Int(pixels[reference + channel])) > 5 {
+                    return false
+                }
+            }
+            return true
+        }
+        guard isBlank(middle) else { return nil }
+        var left = middle
+        var right = middle
+        while left > 0 && isBlank(left - 1) { left -= 1 }
+        while right < width && isBlank(right) { right += 1 }
+        guard left > 0, right < width, right - left >= width / 3 else { return nil }
+        let margin = max(2, height / 4)
+        guard right - left > 2 * margin else { return nil }
+        return (left + margin)..<(right - margin)
+    }
 }
