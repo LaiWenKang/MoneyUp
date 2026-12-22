@@ -168,9 +168,13 @@ extension MoneyUpJourneyTests {
 
     /// Moves the form about two fifths of a screen and stops dead. A swipe
     /// flings past whole rows; this keeps every row on two consecutive pages.
+    /// Start just inside the form's leading padding, outside its controls.
+    /// On SE at AX5 the bills time picker can otherwise receive every drag
+    /// at (187, 213) while the switch remains above the visible viewport.
     private func scrollFormPage(_ app: XCUIApplication, towardsTop: Bool = false) {
-        let high = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.72))
-        let low = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.32))
+        let x = 24 / app.frame.width
+        let high = app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.72))
+        let low = app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.32))
         let (from, to) = towardsTop ? (low, high) : (high, low)
         from.press(forDuration: 0.1, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.4)
     }
@@ -178,8 +182,9 @@ extension MoneyUpJourneyTests {
     /// Moves the form about half a screen and stops dead, faster
     /// than `scrollFormPage`, for looking for a row rather than auditing it.
     private func searchFormPage(_ app: XCUIApplication, towardsTop: Bool) {
-        let high = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.76))
-        let low = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.22))
+        let x = 24 / app.frame.width
+        let high = app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.76))
+        let low = app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.22))
         let (from, to) = towardsTop ? (low, high) : (high, low)
         from.press(forDuration: 0.05, thenDragTo: to, withVelocity: .default, thenHoldForDuration: 0.3)
     }
