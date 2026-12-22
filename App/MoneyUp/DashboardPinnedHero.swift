@@ -72,10 +72,15 @@ extension DashboardView {
             let daily = allowDaily ? hero.today : nil
             MoneyUpCard(isHero: true) {
                 VStack(alignment: .leading, spacing: 7) {
-                    Label(daily == nil ? hero.title : LocalizedStringKey("today.hero.daily_budget"),
-                          systemImage: daily == nil ? (hero.isOver ? "exclamationmark.circle.fill" : "leaf.fill") : "sun.max.fill")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(hero.isOver ? Color.moneyUpDanger : Color.moneyUpAction)
+                    Label {
+                        Text(daily == nil ? hero.title : LocalizedStringKey("today.hero.daily_budget"))
+                            .foregroundStyle(hero.isOver ? Color.moneyUpDanger : Color.primary)
+                    } icon: {
+                        Image(systemName: daily == nil
+                              ? (hero.isOver ? "exclamationmark.circle.fill" : "leaf.fill") : "sun.max.fill")
+                            .foregroundStyle(hero.isOver ? Color.moneyUpDanger : Color.accentColor)
+                    }
+                    .font(.subheadline.weight(.semibold))
                     Text(maskingHeroAmount: formattedMoney(daily ?? hero.shownAmount))
                         .moneyUpFinancialValue(.hero)
                         .foregroundStyle(hero.isOver ? Color.moneyUpDanger : .primary)

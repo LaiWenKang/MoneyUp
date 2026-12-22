@@ -695,8 +695,9 @@ W3_PATH_TYPE_DIGESTS: tuple[tuple[str, str, str, str], ...] = (
     # and sheet state to bound SwiftUI depth. Typed inputs and assistance are unchanged.
     # Re-pinned 2026-12-20: stack saved actions at XXL and keep Undo at its full width on iPhone SE.
     # Re-pinned 2026-12-22: keep Undo visible, disclose saved actions on demand,
-    # and pause dismissal while interacting. No input or model changes.
-    ("App/MoneyUp/QuickLogEntryChrome.swift", "extension", "QuickLogEntryView", "b9e2aadb6f274a43dc400bd8608193f53bb5037410a35af62484fd8eacc946a1"),
+    # and pause dismissal while interacting. Icon spacing and tap targets
+    # adapt to large text. No input or model changes.
+    ("App/MoneyUp/QuickLogEntryChrome.swift", "extension", "QuickLogEntryView", "5ad3cf1b847f3a383adaea4c0fb614a19ea7ccdef8a08a10692eec8abfba82a5"),
     (
         "App/MoneyUp/QuickLogEntryBody.swift",
         "extension",

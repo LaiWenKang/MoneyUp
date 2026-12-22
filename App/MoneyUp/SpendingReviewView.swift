@@ -154,8 +154,9 @@ struct ReviewMoneyRow: View {
 
     var body: some View {
         LabeledContent(title) {
-            Text(verbatim: hidden ? MoneyAmountPrivacy.placeholder : formattedMoneyWithCurrencyCode(value))
+            Text(maskingAmounts: hidden ? MoneyAmountPrivacy.placeholder : formattedMoneyWithCurrencyCode(value))
                 .monospacedDigit()
+                .foregroundStyle(emphasized ? Color.primary : Color.moneyUpSecondary)
                 .privacySensitive()
         }
         .font(emphasized ? .headline : .body)

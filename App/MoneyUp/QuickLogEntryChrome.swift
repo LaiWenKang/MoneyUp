@@ -94,13 +94,19 @@ extension QuickLogEntryView {
 
     private func savedControls(id: UUID, stacked: Bool) -> some View {
         let expanded = expandedSaveID == id
-        return HStack(spacing: 2) {
+        return HStack(spacing: stacked ? 14 : 4) {
             if stacked { Spacer(minLength: 0) }
-            Button("action.undo") { Task { await undo(entryID: id) } }
-                .accessibilityIdentifier("log-undo")
-                .fontWeight(.semibold)
-                .fixedSize(horizontal: true, vertical: true)
-                .frame(minWidth: 44, minHeight: 44)
+            Button {
+                Task { await undo(entryID: id) }
+            } label: {
+                Text("action.undo")
+                    .fontWeight(.semibold)
+                    .fixedSize(horizontal: true, vertical: true)
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(Rectangle())
+            }
+            .foregroundStyle(Color.accentColor)
+            .accessibilityIdentifier("log-undo")
             if model.canReviewSpending {
                 Button {
                     withAnimation(MoneyUpMotion.animation(for: .stateChange, reduceMotion: accessibilityReduceMotion)) {
@@ -109,15 +115,21 @@ extension QuickLogEntryView {
                 } label: {
                     Image(systemName: expanded ? "chevron.up" : "ellipsis")
                         .font(.body.weight(.semibold))
+                        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                         .frame(minWidth: 44, minHeight: 44)
+                        .contentShape(Rectangle())
                 }
-                .accessibilityLabel(Text(expanded ? "save_review.collapse" : "save_review.more"))
+                .foregroundStyle(Color.accentColor)
+                .accessibilityLabel(Text(LocalizedStringKey(expanded ? "save_review.collapse" : "save_review.more")))
                 .accessibilityIdentifier("log-saved-more")
             }
             Button {
                 updateSavedEntry(nil)
             } label: {
-                Image(systemName: "xmark").frame(minWidth: 44, minHeight: 44)
+                Image(systemName: "xmark")
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(Rectangle())
             }
             .accessibilityLabel("action.close")
         }
