@@ -12,7 +12,8 @@ fetch() {
     shift 2
     for source in "$@"; do
         if curl --proto '=https' --proto-redir '=https' --fail --silent --show-error --location \
-            --retry 2 --max-time 90 --max-filesize 32000000 --output "$work/download" "$source" &&
+            --http1.1 --compressed --user-agent "MoneyUp-receipt-layout-check/0.7.7" \
+            --retry 2 --retry-all-errors --max-time 90 --max-filesize 32000000 --output "$work/download" "$source" &&
             printf '%s  %s\n' "$expected" "$work/download" | shasum -a 256 -c -; then
             mv "$work/download" "$file"
             return

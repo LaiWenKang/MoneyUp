@@ -392,6 +392,11 @@ private final class ReceiptRecognitionOperation: @unchecked Sendable {
                 kCGImageSourceShouldCacheImmediately: true
             ] as CFDictionary)
             trace(.imageDecoded)
+            #if MONEYUP_SHARE
+            if let image, (100...400).contains(width), (200...800).contains(height), height > width {
+                return enlargedScreenshot(image) ?? image
+            }
+            #endif
             return image
         }
         let thumbnailOptions: [CFString: Any] = [
@@ -406,6 +411,29 @@ private final class ReceiptRecognitionOperation: @unchecked Sendable {
         trace(.imageDecoded)
         return image
     }
+
+    #if MONEYUP_SHARE
+    // Small portrait previews can contain text only a few pixels tall.
+    // Interpolate before recognition, keeping the same extension memory
+    // bound and all confidence, amount and completion checks.
+    private static func enlargedScreenshot(_ image: CGImage) -> CGImage? {
+        let scale = min(3, maximumPixelDimension / max(image.width, image.height))
+        guard scale >= 2 else { return nil }
+        let width = image.width * scale
+        let height = image.height * scale
+        guard let context = CGContext(
+            data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+            space: CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ) else { return nil }
+        let bounds = CGRect(x: 0, y: 0, width: CGFloat(width), height: CGFloat(height))
+        context.setFillColor(gray: 1, alpha: 1)
+        context.fill(bounds)
+        context.interpolationQuality = .high
+        context.draw(image, in: bounds)
+        return context.makeImage()
+    }
+    #endif
 
     /// Vision observations can split a single visual row into label and amount
     /// fragments. Group aligned fragments first, then sort rows top-to-bottom
