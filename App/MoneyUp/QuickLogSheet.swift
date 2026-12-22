@@ -575,10 +575,15 @@ struct QuickLogEntryView: View {
     /// generic transfer source. Allowance expenses authorize their own debit
     /// later in the model layer, so non-transfer entry keeps the full list.
     var sourceAccounts: [LedgerAccount] {
-        guard kind == .transfer else { return recordingAccounts }
-        return recordingAccounts.filter {
-            $0.accountType != .restrictedAllowance
+        // A reviewed amount is denominated in the source currency. Changing
+        // its account must not silently re-label MYR as SGD or vice versa.
+        if let bankEntrySeed {
+            return recordingAccounts.filter {
+                $0.currency == bankEntrySeed.account.currency && $0.accountType != .restrictedAllowance
+            }
         }
+        guard kind == .transfer else { return recordingAccounts }
+        return recordingAccounts.filter { $0.accountType != .restrictedAllowance }
     }
 
     var categoryKind: LedgerAccountKind {

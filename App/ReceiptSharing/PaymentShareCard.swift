@@ -2,13 +2,13 @@ import MoneyUpCore
 import SwiftUI
 
 struct PaymentShareCard: View {
-    enum State {
+    enum Phase {
         case loading
         case ready(SharedPayment)
         case failed(SharedPayment.Problem)
     }
 
-    let phase: State
+    let phase: Phase
     let busy: Bool
     let save: (SharedPayment) -> Void
     let close: () -> Void

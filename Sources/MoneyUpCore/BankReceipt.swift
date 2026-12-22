@@ -22,10 +22,13 @@ enum BankReceipt {
     ]
     private static let stopMarkers = [
         "not approved", "incomplete", "not paid", "not sent", "on hold", "unsuccessful", "fail", "not successful", "not completed", "pending", "scheduled", "processing",
-        "declined", "rejected", "revers", "refund", "cancel", "in progress", "received from",
-        "money received", "payment received", "incoming transfer", "credited to",
+        "declined", "rejected", "revers", "refund", "cancel", "in progress",
+        "received", "incoming", "credited to", "not authorised", "not authorized", "not processed",
+        "has expired", "timed out", "unsent", "in review", "awaiting",
         "gagal", "dalam proses", "ditolak", "tidak berjaya", "tertunda", "belum", "diproses", "menunggu", "dijadualkan",
-        "dibatalkan", "bayaran balik", "diterima", "退款", "撤销", "撤銷", "取消", "失败", "失敗",
+        "dibatalkan", "bayaran balik", "diterima", "dikreditkan", "tidak selesai", "tidak lulus",
+        "已到账", "已到賬", "已入账", "已入帳", "未成功", "未完成", "不成功", "未付款", "支付中",
+        "已退回", "冲正", "沖正", "交易关闭", "交易關閉", "拒绝", "拒絕", "过期", "過期", "退款", "撤销", "撤銷", "取消", "失败", "失敗",
         "待处理", "待處理", "处理中", "處理中", "预约", "預約", "收款成功", "已收款", "转入", "轉入"
     ]
     private static let completed = [
@@ -51,8 +54,9 @@ enum BankReceipt {
         let lines = input.lines
         let text = lines.joined(separator: " ").lowercased()
         let duitNow = text.contains("duitnow") || text.contains("duit now")
-        let singapore = Parser.containsAny(["paynow", "pay now qr", "sgqr", "sg qr", "fast transfer"], in: text)
-        let transfer = Parser.containsAny(transferMarkers, in: text)
+        let fast = lines.contains { $0.lowercased() == "fast" } || text.contains("fast transfer")
+        let singapore = fast || Parser.containsAny(["paynow", "pay now qr", "sgqr", "sg qr"], in: text)
+        let transfer = fast || Parser.containsAny(transferMarkers, in: text)
             || lines.contains { ["transfer", "pindahan", "pemindahan", "转账", "轉帳"].contains($0.lowercased()) }
         // Some bank apps omit the network name. Require a labelled
         // merchant and payment outcome, never just a bank logo or name.

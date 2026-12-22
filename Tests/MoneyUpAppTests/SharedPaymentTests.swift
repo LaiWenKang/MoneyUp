@@ -19,7 +19,8 @@ final class SharedPaymentTests: XCTestCase {
         for (rail, amount, code) in [
             ("PayNow", "S$ 12.50", "SGD"), ("SGQR", "SGD 12.50", "SGD"),
             ("FAST transfer", "SGD 12.50", "SGD"), ("DuitNow Transfer", "RM 12.50", "MYR"),
-            ("Bank transfer", "MYR 12.50", "MYR")
+            ("Bank transfer", "MYR 12.50", "MYR"), ("Bank transfer", "S$ 12.50", "SGD"),
+            ("FAST", "SGD 12.50", "SGD"), ("DuitNow", "MYR 12.50", "MYR")
         ] {
             let item = try parse([rail, "Status: Successful", "Recipient: Example", "Amount: " + amount])
             XCTAssertNil(item.merchant)
@@ -36,12 +37,14 @@ final class SharedPaymentTests: XCTestCase {
         XCTAssertThrowsError(try parse(["SGQR", "Successful", "Amount: MYR 5.00"]))
         XCTAssertThrowsError(try parse(["DuitNow QR", "Successful", "Amount: SGD 5.00"]))
         XCTAssertThrowsError(try parse(["PayNow", "Successful", "Amount: $5.00"]))
+        XCTAssertThrowsError(try parse(["FAST", "Successful", "Amount: MYR 5.00"]))
     }
 
     func testBothMarketsRejectConflictsAndKeepNoPrivateMetadata() throws {
         for rows in [my, sg] {
             for extra in ["Pending", "Refunded", "Transfer failed", "Reversed", "Payment received",
-                          "Tidak berjaya", "转账失败", "Amount: RM 42.00"] {
+                          "Tidak berjaya", "转账失败", "Amount: RM 42.00", "Transfer received", "Incoming payment",
+                          "You received", "已到账", "未成功", "未完成", "已退回", "冲正", "交易关闭"] {
                 XCTAssertThrowsError(try parse(rows + [extra]))
             }
             let value = try parse(rows + ["Account: 44441111111", "Reference: example-secret", "OTP: 778899"])
@@ -136,6 +139,8 @@ final class SharedPaymentTests: XCTestCase {
         let sealed = try PaymentDrop.read(drop.file(first.id))
         XCTAssertNil(sealed.range(of: Data("Orchid Cafe".utf8)))
         XCTAssertEqual(try drop.files().count, 2)
+        try Data("damaged".utf8).write(to: drop.file(UUID()))
+        try Data(repeating: 0, count: 4097).write(to: drop.file(UUID()))
         let rows = try SharedPaymentInbox.prepare(drop, key: key, now: now.addingTimeInterval(12))
         XCTAssertEqual(rows, [second, first])
         XCTAssertEqual(try SharedPaymentInbox.prepare(drop, key: key, now: now.addingTimeInterval(86400)), [second])
@@ -171,5 +176,113 @@ final class SharedPaymentTests: XCTestCase {
         for locale in ["en", "zh-Hans"] {
             XCTAssertTrue(share.localizations.contains(locale))
         }
+    }
+}
+
+#if DEBUG
+/// Run in the signed app test host, using its own temporary folder and
+/// key tag. Neither fixture can ever reach the user's real inbox.
+final class SharedPaymentKeychainTests: XCTestCase {
+    @MainActor
+    func testUnlockReusesDeviceKeyAndDifferentBookInvalidatesDrafts() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let service = SharedPaymentInbox(testDirectory: root)
+        let drop = PaymentDrop(directory: root)
+        let firstBook = Date()
+        let otherBook = firstBook.addingTimeInterval(3600)
+        do {
+            let initial = try await service.open(bookCreated: firstBook)
+            XCTAssertTrue(initial.isEmpty)
+            let recipient = try PaymentDrop.read(drop.recipient)
+            let item = try SharedPayment(
+                recognition: ["DuitNow QR", "Payment successful", "Merchant: Kopi Corner", "Amount: RM 15.20"],
+                now: firstBook, calendar: .current
+            )
+            try drop.submit(item)
+            let reopened = try await service.open(bookCreated: firstBook)
+            XCTAssertEqual(reopened, [item])
+            XCTAssertEqual(try PaymentDrop.read(drop.recipient), recipient)
+            try await service.remove(item.id)
+            XCTAssertEqual(try drop.files().count, 0)
+            try drop.submit(item)
+            let nextBook = try await service.open(bookCreated: otherBook)
+            XCTAssertTrue(nextBook.isEmpty)
+            XCTAssertNotEqual(try PaymentDrop.read(drop.recipient), recipient)
+            XCTAssertTrue(try drop.files().isEmpty)
+            try await service.erase()
+            XCTAssertFalse(FileManager.default.fileExists(atPath: drop.recipient.path))
+            XCTAssertThrowsError(try drop.submit(item))
+        } catch {
+            try? await service.erase()
+            throw error
+        }
+    }
+}
+#endif
+
+extension SharedPaymentTests {
+    /// Each market has four rail labels with 19 supported and 44 blocked
+    /// synthetic inputs per label. These are format checks, not bank certification.
+    func testMarketFormatsAcrossEnglishMalayAndChinese() throws {
+        for (currency, zone, rails, aliases) in [
+            ("SGD", "Asia/Singapore", ["PayNow", "SGQR", "FAST transfer", "FAST"], ["S$", "SGD"]),
+            ("MYR", "Asia/Kuala_Lumpur", ["DuitNow QR", "DuitNow Transfer", "DUIT NOW QR", "DuitNow"], ["RM", "MYR"])
+        ] {
+            for rail in rails {
+                try checkFormats(currency: currency, zone: zone, rail: rail, aliases: aliases)
+            }
+        }
+    }
+
+    private func checkFormats(currency: String, zone: String, rail: String, aliases: [String]) throws {
+        let calendar = FinancialPeriodBoundary.gregorianCalendar(timeZoneIdentifier: zone)
+        let now = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-12-20T16:05:00Z"))
+        let transfer = rail == "FAST" || rail == "DuitNow" || rail.lowercased().contains("transfer")
+        let success = ["Status: Successful", "Merchant: Example Cafe"]
+        let valid = success + ["Amount: " + currency + " 12.50"]
+        func read(_ rows: [String], score: Float = 1) throws -> SharedPayment {
+            let recognition = ReceiptRecognitionResult(lines: [rail] + rows, meanConfidence: score)
+            return try SharedPayment(recognition: recognition, now: now, calendar: calendar)
+        }
+        for prefix in aliases {
+            for (amount, expected) in [("0.01", "0.01"), ("12.50", "12.50"), ("1,208.90", "1208.90")] {
+                for (rows, merchant) in [
+                    (success + ["Amount: " + prefix + " " + amount, "Available balance: " + currency + " 3020.00",
+                                "Fee: " + currency + " 1.00"], "Example Cafe"),
+                    (["付款成功", "商户：小白咖啡", "支付金额", prefix + amount], "小白咖啡"),
+                    (["Pembayaran berjaya", "Nama peniaga: Kedai Kopi", "Jumlah bayaran: " + prefix + amount], "Kedai Kopi")
+                ] {
+                    let result = try read(rows)
+                    XCTAssertEqual(result.money.currency.value, currency, rail)
+                    XCTAssertEqual(result.money.amount, Decimal(string: expected, locale: Locale(identifier: "en_US_POSIX")), rail)
+                    XCTAssertEqual(result.merchant, transfer ? nil : merchant, rail)
+                }
+            }
+        }
+        let personal = try read(["Transaction successful", "Recipient: Person", "Amount " + currency + " 9.00"])
+        XCTAssertEqual(personal.money.currency.value, currency)
+        XCTAssertEqual(personal.money.amount, 9)
+        XCTAssertNil(personal.merchant)
+        for status in [
+            "Pending", "Not successful", "Failed", "Scheduled", "Refunded", "Processing", "Reversed", "Cancelled",
+            "Declined", "Payment received", "Transfer received", "Incoming payment", "You received", "Unsuccessful",
+            "Reversal", "Pembayaran gagal", "Tidak berjaya", "Diterima", "Dalam proses", "已退款", "转入", "交易失败",
+            "待处理", "已收款", "收款成功", "已到账", "未成功", "未完成", "已退回", "冲正", "交易关闭"
+        ] {
+            XCTAssertThrowsError(try read(valid + [status]), rail + " " + status)
+        }
+        for unsafe in [
+            "$ 12.50", "USD 12.50", currency == "SGD" ? "RM 12.50" : "S$ 12.50", currency + " -12.50",
+            currency + " 0.00", currency + " 0.009", currency + " 12.O0", "12.50"
+        ] {
+            XCTAssertThrowsError(try read(success + ["Amount: " + unsafe]), rail + " " + unsafe)
+        }
+        let other = currency == "SGD" ? "MYR" : "SGD"
+        XCTAssertThrowsError(try read(valid + ["Amount: " + currency + " 14.50"]))
+        XCTAssertThrowsError(try read(valid + ["Original amount: " + other + " 42.10"]))
+        XCTAssertThrowsError(try read(valid, score: 0.4))
+        XCTAssertThrowsError(try read(success + ["Balance: " + currency + " 400.00"]))
+        XCTAssertThrowsError(try read(Array(valid.dropFirst())))
     }
 }

@@ -43,7 +43,7 @@ final class ShareViewController: UIViewController {
     @objc private func conceal() { shield.isHidden = false }
     @objc private func reveal() { shield.isHidden = true }
 
-    private func display(_ phase: PaymentShareCard.State) {
+    private func display(_ phase: PaymentShareCard.Phase) {
         guard !finished else { return }
         let card = PaymentShareCard(
             phase: phase, busy: saving, save: { [weak self] in self?.save($0) },

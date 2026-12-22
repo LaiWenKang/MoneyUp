@@ -5,10 +5,25 @@ import Security
 /// service never receives or opens the SQLCipher store or its credentials.
 actor SharedPaymentInbox {
     static let shared = SharedPaymentInbox()
+    private let tag: Data
+    private let location: @Sendable () throws -> PaymentDrop
+
+    private init() {
+        tag = Data("com.laiwenkang.MoneyUp.payment-inbox.v1".utf8)
+        location = { try PaymentDrop.shared() }
+    }
+
+    #if DEBUG
+    init(testDirectory: URL) {
+        tag = Data(("MoneyUp.test.inbox." + UUID().uuidString).utf8)
+        location = { PaymentDrop(directory: testDirectory) }
+    }
+    #endif
+
     private typealias Problem = SharedPayment.Problem
 
     func open(bookCreated: Date) throws -> [SharedPayment] {
-        let drop = try PaymentDrop.shared()
+        let drop = try location()
         let key = try privateKey(bookCreated: bookCreated)
         return try Self.prepare(drop, key: key, now: Date())
     }
@@ -38,12 +53,20 @@ actor SharedPaymentInbox {
             try external.write(to: drop.recipient, options: [.atomic, .completeFileProtection])
             var items: [SharedPayment] = []
             for url in try drop.files() {
-                let data = try PaymentDrop.read(url)
-                guard data.count <= 4096, let payload = SecKeyCreateDecryptedData(
-                    key, PaymentDrop.algorithm, data as CFData, nil
-                ) else { throw Problem.unavailable }
-                let item = try JSONDecoder().decode(SharedPayment.self, from: payload as Data)
-                guard url.lastPathComponent == drop.file(item.id).lastPathComponent else { throw Problem.unavailable }
+                // Isolate a damaged file so the other country's drafts are
+                // still available. A transient file access error is retryable.
+                let data: Data
+                do { data = try PaymentDrop.read(url) }
+                catch Problem.tooLarge {
+                    try manager.removeItem(at: url)
+                    continue
+                }
+                guard let payload = SecKeyCreateDecryptedData(key, PaymentDrop.algorithm, data as CFData, nil),
+                      let item = try? JSONDecoder().decode(SharedPayment.self, from: payload as Data),
+                      url.lastPathComponent == drop.file(item.id).lastPathComponent else {
+                    try manager.removeItem(at: url)
+                    continue
+                }
                 if now.timeIntervalSince(item.created) >= 86_400 {
                     try manager.removeItem(at: url)
                 } else if item.canReview(at: now) {
@@ -55,7 +78,7 @@ actor SharedPaymentInbox {
     }
 
     func remove(_ id: UUID) throws {
-        let drop = try PaymentDrop.shared()
+        let drop = try location()
         try drop.coordinated {
             let url = drop.file(id)
             if FileManager.default.fileExists(atPath: url.path) {
@@ -65,9 +88,9 @@ actor SharedPaymentInbox {
     }
 
     func erase() throws {
-        try Self.deleteKey()
+        try deleteKey()
         // Unsigned simulators have no App Group container.
-        guard let drop = try? PaymentDrop.shared(),
+        guard let drop = try? location(),
               FileManager.default.fileExists(atPath: drop.directory.path) else { return }
         try drop.coordinated {
             if FileManager.default.fileExists(atPath: drop.recipient.path) {
@@ -77,20 +100,19 @@ actor SharedPaymentInbox {
         }
     }
 
-    private static var tag: Data { Data("com.laiwenkang.MoneyUp.payment-inbox.v1".utf8) }
-    private static var query: [CFString: Any] {
+    private var query: [CFString: Any] {
         [kSecClass: kSecClassKey, kSecAttrKeyClass: kSecAttrKeyClassPrivate,
          kSecAttrKeyType: kSecAttrKeyTypeECSECPrimeRandom, kSecAttrApplicationTag: tag]
     }
 
-    private static func deleteKey() throws {
+    private func deleteKey() throws {
         let result = SecItemDelete(query as CFDictionary)
         guard result == errSecSuccess || result == errSecItemNotFound else { throw Problem.unavailable }
     }
 
     private func privateKey(bookCreated: Date) throws -> SecKey {
         let label = "MoneyUp.payment-inbox." + String(bookCreated.timeIntervalSince1970.rounded())
-        var query = Self.query
+        var query = self.query
         query[kSecAttrLabel] = label
         query[kSecReturnRef] = true
         query[kSecMatchLimit] = kSecMatchLimitAll
@@ -101,11 +123,11 @@ actor SharedPaymentInbox {
         }
         guard status == errSecItemNotFound else { throw Problem.unavailable }
         try Task.checkCancellation()
-        try Self.deleteKey()
+        try deleteKey()
         let attributes: [CFString: Any] = [
             kSecAttrKeyType: kSecAttrKeyTypeECSECPrimeRandom, kSecAttrKeySizeInBits: 256,
             kSecPrivateKeyAttrs: [
-                kSecAttrIsPermanent: true, kSecAttrApplicationTag: Self.tag, kSecAttrLabel: label,
+                kSecAttrIsPermanent: true, kSecAttrApplicationTag: tag, kSecAttrLabel: label,
                 kSecAttrAccessible: kSecAttrAccessibleWhenUnlockedThisDeviceOnly
             ] as [CFString: Any]
         ]
