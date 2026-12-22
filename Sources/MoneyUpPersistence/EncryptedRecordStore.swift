@@ -657,11 +657,13 @@ public actor EncryptedRecordStore {
             limit: boundedLimit
         )
         var entries: [JournalEntry] = []
+        entries.reserveCapacity(rawPage.records.count)
+        let decoder = Self.makeDecoder()
         var issues: [RecordDecodeIssue] = []
         for (offset, record) in rawPage.records.enumerated() {
             if offset.isMultiple(of: 128) { try Task.checkCancellation() }
             do {
-                let entry = try Self.makeDecoder().decode(
+                let entry = try decoder.decode(
                     JournalEntry.self,
                     from: record.payload
                 )
