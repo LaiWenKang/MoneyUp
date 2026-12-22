@@ -133,7 +133,11 @@ final class MoneyUpJourneyTests: XCTestCase {
 
     func dismissKeyboard(_ app: XCUIApplication) {
         let dismiss = app.buttons["log-dismiss-keyboard"]
-        if dismiss.exists { dismiss.tap() }
+        guard dismiss.exists else { return }
+        dismiss.tap()
+        // Wait for the keyboard to leave the accessibility hierarchy before
+        // the next scroll measures the free space on a short display.
+        _ = app.keyboards.firstMatch.waitForNonExistence(timeout: 3)
     }
 
     func openSettings(_ app: XCUIApplication, label: String = "Settings",

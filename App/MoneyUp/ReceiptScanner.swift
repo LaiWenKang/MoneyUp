@@ -32,6 +32,10 @@ enum ReceiptRecognitionStage: String, Sendable {
 }
 
 enum ReceiptScanner {
+    // The app hosts extension tests on iOS 18 and 26. Payment images and
+    // rendered PDF pages must use the exact same budget in both targets.
+    static let paymentPixelLimit = 1_600
+
     /// Leaves roughly half a second inside the Golden <8 s capture budget for
     /// PhotosPicker transfer and main-actor form population.
     private static let timeoutNanoseconds: UInt64 = 7_500_000_000
@@ -208,7 +212,7 @@ private final class ReceiptRecognitionOperation: @unchecked Sendable {
     /// Around 5 MP is ample for Vision receipt text while avoiding the decode
     /// and OCR cost of modern 12/24/48 MP camera originals.
     #if MONEYUP_SHARE
-    private static let maximumPixelDimension = 1_600
+    private static let maximumPixelDimension = ReceiptScanner.paymentPixelLimit
     #else
     private static let maximumPixelDimension = 2_600
     #endif
@@ -246,7 +250,7 @@ private final class ReceiptRecognitionOperation: @unchecked Sendable {
     func run() throws -> ReceiptRecognitionResult {
         try checkCancellation()
         trace(.decode)
-        guard let image = Self.preparedImage(from: imageData, trace: trace) else {
+        guard let image = Self.preparedImage(from: imageData, payment: payment, trace: trace) else {
             throw ReceiptScannerError.unreadable
         }
         try checkCancellation()
@@ -371,8 +375,9 @@ private final class ReceiptRecognitionOperation: @unchecked Sendable {
     }
 
     private static func preparedImage(
-        from data: Data, trace: @Sendable (ReceiptRecognitionStage) -> Void
+        from data: Data, payment: Bool, trace: @Sendable (ReceiptRecognitionStage) -> Void
     ) -> CGImage? {
+        let limit = payment ? ReceiptScanner.paymentPixelLimit : maximumPixelDimension
         let sourceOptions: [CFString: Any] = [
             kCGImageSourceShouldCache: false
         ]
@@ -391,23 +396,21 @@ private final class ReceiptRecognitionOperation: @unchecked Sendable {
         if let width = properties?[kCGImagePropertyPixelWidth] as? Int,
            let height = properties?[kCGImagePropertyPixelHeight] as? Int,
            width > 0, height > 0,
-           max(width, height) <= maximumPixelDimension,
+           max(width, height) <= limit,
            (properties?[kCGImagePropertyOrientation] as? Int ?? 1) == 1 {
             let image = CGImageSourceCreateImageAtIndex(source, 0, [
                 kCGImageSourceShouldCacheImmediately: true
             ] as CFDictionary)
             trace(.imageDecoded)
-            #if MONEYUP_SHARE
-            if let image, (100...400).contains(width), (200...800).contains(height), height > width {
+            if payment, let image, (100...400).contains(width), (200...800).contains(height), height > width {
                 return enlargedScreenshot(image) ?? image
             }
-            #endif
             return image
         }
         let thumbnailOptions: [CFString: Any] = [
             kCGImageSourceCreateThumbnailFromImageAlways: true,
             kCGImageSourceCreateThumbnailWithTransform: true,
-            kCGImageSourceThumbnailMaxPixelSize: maximumPixelDimension,
+            kCGImageSourceThumbnailMaxPixelSize: limit,
             kCGImageSourceShouldCacheImmediately: true
         ]
         let image = CGImageSourceCreateThumbnailAtIndex(
@@ -417,12 +420,11 @@ private final class ReceiptRecognitionOperation: @unchecked Sendable {
         return image
     }
 
-    #if MONEYUP_SHARE
     // Small portrait previews can contain text only a few pixels tall.
     // Interpolate before recognition, keeping the same extension memory
     // bound and all confidence, amount and completion checks.
     private static func enlargedScreenshot(_ image: CGImage) -> CGImage? {
-        let scale = min(3, maximumPixelDimension / max(image.width, image.height))
+        let scale = min(3, ReceiptScanner.paymentPixelLimit / max(image.width, image.height))
         guard scale >= 2 else { return nil }
         let width = image.width * scale
         let height = image.height * scale
@@ -438,7 +440,6 @@ private final class ReceiptRecognitionOperation: @unchecked Sendable {
         context.draw(image, in: bounds)
         return context.makeImage()
     }
-    #endif
 
     /// Vision observations can split a single visual row into label and amount
     /// fragments. Group aligned fragments first, then sort rows top-to-bottom

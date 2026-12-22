@@ -57,7 +57,13 @@ extension SharedPaymentTests {
     @MainActor
     // Only test fixture feature flags are printed, never recognized text.
     private func diagnoseRows(_ data: Data, title: String) async throws {
-        let output = try await ReceiptDocumentReader.recognize(data)
+        let bitmap: Data
+        if ReceiptAttachmentMediaType.detected(from: data) == .pdf {
+            bitmap = try XCTUnwrap(ReceiptDocumentReader.paymentPage(data)).bitmap
+        } else {
+            bitmap = data
+        }
+        let output = try await ReceiptScanner.recognize(inImageData: bitmap, payment: true)
         let evidence = output.lines.map { row -> String in
             let value = row.lowercased()
             for field in ["successful", "transferred", "amount in", "amount", "paynow", "sgd", "transfer"] {

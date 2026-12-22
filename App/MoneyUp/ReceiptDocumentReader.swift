@@ -33,7 +33,7 @@ enum ReceiptDocumentReader {
     private static let minimumAlphanumerics = 12
     private static let minimumDigits = 3
     #if MONEYUP_SHARE
-    private static let maximumRenderPixels: CGFloat = 1_600
+    private static let maximumRenderPixels = CGFloat(ReceiptScanner.paymentPixelLimit)
     #else
     private static let maximumRenderPixels: CGFloat = 2_600
     #endif
@@ -98,7 +98,8 @@ enum ReceiptDocumentReader {
             return nil
         }
         try Task.checkCancellation()
-        guard let image = renderedPage(page), let bitmap = jpegData(from: image) else { return nil }
+        guard let image = renderedPage(page, pixelLimit: CGFloat(ReceiptScanner.paymentPixelLimit)),
+              let bitmap = jpegData(from: image) else { return nil }
         return PaymentPage(bitmap: bitmap, embeddedRows: hasUsableText(embedded) ? embedded : nil)
     }
 
@@ -368,7 +369,7 @@ enum ReceiptDocumentReader {
 
     /// Draws a page upright on white, at most 2,600 px on the long side, so the
     /// bitmap stays near 20 MB however large the page is declared.
-    static func renderedPage(_ page: PDFPage) -> CGImage? {
+    static func renderedPage(_ page: PDFPage, pixelLimit: CGFloat = maximumRenderPixels) -> CGImage? {
         guard let pageRef = page.pageRef else { return nil }
         let box = pageRef.getBoxRect(.cropBox)
         guard box.width.isFinite, box.height.isFinite, box.width > 0, box.height > 0 else {
@@ -376,7 +377,7 @@ enum ReceiptDocumentReader {
         }
         let turned = pageRef.rotationAngle % 180 != 0
         let size = turned ? CGSize(width: box.height, height: box.width) : box.size
-        let scale = min(maximumRenderScale, maximumRenderPixels / max(size.width, size.height))
+        let scale = min(maximumRenderScale, pixelLimit / max(size.width, size.height))
         let width = max(1, Int((size.width * scale).rounded(.down)))
         let height = max(1, Int((size.height * scale).rounded(.down)))
         guard let context = CGContext(
