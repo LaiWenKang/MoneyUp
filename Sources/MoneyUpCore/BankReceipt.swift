@@ -39,7 +39,7 @@ enum BankReceipt {
     ]
     private static let amountLabels = [
         "transaction amount", "transfer amount", "payment amount", "amount paid", "amount transferred",
-        "total amount", "amount", "jumlah pembayaran", "jumlah bayaran", "jumlah pindahan",
+        "total amount", "amount in", "amount", "jumlah pembayaran", "jumlah bayaran", "jumlah pindahan",
         "amaun pindahan", "amaun transaksi", "jumlah transaksi", "jumlah", "amaun",
         "实付金额", "實付金額", "实付", "實付", "交易金额", "交易金額", "支付金额", "支付金額", "付款金额", "付款金額", "转账金额", "轉帳金額", "金额", "金額"
     ]
@@ -51,12 +51,13 @@ enum BankReceipt {
         _ input: Parser.CleanedReceiptInput, now: Date, calendar: Calendar,
         prefersDayFirst: Bool, requiresReview: Bool, fromPaymentShare: Bool = false
     ) -> ReceiptParseResult? {
-        let lines = input.lines
-        let text = lines.joined(separator: " ").lowercased()
+        let text = input.lines.joined(separator: " ").lowercased()
+        let layout = fromPaymentShare ? ShareLayout.match(input.lines, text: text) : nil
+        let lines = layout?.normalize(input.lines) ?? input.lines
         let duitNow = text.contains("duitnow") || text.contains("duit now")
         let fast = lines.contains { $0.lowercased() == "fast" } || text.contains("fast transfer")
         let singapore = fast || Parser.containsAny(["paynow", "pay now qr", "sgqr", "sg qr"], in: text)
-        let transfer = fast || Parser.containsAny(transferMarkers, in: text)
+        let transfer = layout != nil || fast || Parser.containsAny(transferMarkers, in: text)
             || lines.contains { ["transfer", "pindahan", "pemindahan", "转账", "轉帳"].contains($0.lowercased()) }
         // A generic payment with no network name is also common on a shop
         // receipt. Only the dedicated share action opts in to this format.
@@ -71,14 +72,18 @@ enum BankReceipt {
         }
         let currency = Parser.currencyEvidence(in: lines)
         let confidence = [input.ocrConfidence, input.lineConfidences?.min()].compactMap { $0 }.min()
+        let unfinished = ["confirm", "confirm transfer", "review transfer", "review and confirm",
+                          "transfer now", "slide to pay", "pay now", "enter sms otp", "enter your pin"]
+        let completedPayment = lines.contains { isSuccess($0) || layout?.isCompletion($0) == true }
         guard !requiresReview, !Parser.containsAny(stopMarkers, in: text),
-              lines.contains(where: isSuccess), (confidence ?? 1) >= 0.5 else {
+              !lines.contains(where: { unfinished.contains($0.lowercased()) }),
+              completedPayment, (confidence ?? 1) >= 0.5 else {
             return unavailable(.unconfirmed, currency: currency)
         }
         guard let code = currency.identifiedCurrency, ["SGD", "MYR"].contains(code.value),
               (!duitNow || code.value == "MYR"), (!singapore || code.value == "SGD"),
-              !currency.hasAmbiguousSymbol,
-              let amount = amountCandidate(lines, currency: code, confidence: confidence) else {
+              !currency.hasAmbiguousSymbol, layout == nil || layout?.code == code.value,
+              let amount = amountCandidate(lines, currency: code, confidence: confidence, layout: layout) else {
             return unavailable(.unclearAmount, currency: currency)
         }
         let merchantRail = (duitNow && text.contains("qr")) || singapore || (!duitNow && labelledPayment)
@@ -123,6 +128,84 @@ enum BankReceipt {
         return completed.contains(status)
     }
 
+    /// These public mobile banking layouts carry an explicit currency but
+    /// differ in where the bank prints it. Never use names, logos, account
+    /// numbers or the phone's region to infer an amount or currency.
+    private enum ShareLayout {
+        case payNow, mobileTransfer, duitNowSummary, qrPayment, scanAndPay
+
+        var code: String {
+            switch self {
+            case .payNow, .mobileTransfer: "SGD"
+            case .duitNowSummary, .qrPayment, .scanAndPay: "MYR"
+            }
+        }
+
+        static func match(_ lines: [String], text: String) -> Self? {
+            let rows = Set(lines.map { $0.lowercased() })
+            if text.contains("paynow"),
+               rows.contains("you have sent money to") || rows.contains("transferred") { return .payNow }
+            if rows.contains("transfer - mobile"), text.contains("reference no"),
+               rows.contains("to") || text.contains("new transfer") { return .mobileTransfer }
+            if text.contains("duitnow to account"), rows.contains("transaction summary") { return .duitNowSummary }
+            if rows.contains("payment completed"), text.contains("recipient reference"),
+               text.contains("qr payment"), text.contains("make another transfer") { return .qrPayment }
+            if rows.contains("payment successful"), rows.contains("share receipt"),
+               let index = lines.firstIndex(where: { $0.lowercased() == "payment successful" }),
+               index + 1 < lines.count, lines[index + 1].range(of: #"(?i)^(?:RM|MYR)\s*\d"#,
+                                                            options: .regularExpression) != nil {
+                return .scanAndPay
+            }
+            return nil
+        }
+
+        func isCompletion(_ line: String) -> Bool {
+            switch self {
+            case .payNow: ["you have sent money to", "transferred"].contains(line.lowercased())
+            case .mobileTransfer: line.lowercased() == "@ successful"
+            default: false
+            }
+        }
+
+        func normalize(_ lines: [String]) -> [String] {
+            guard self == .payNow else { return lines }
+            // OCBC prints the code in the label and the value on the next
+            // line. Preserve a conflicting marker for the currency gate.
+            var output: [String] = []
+            var index = 0
+            while index < lines.count {
+                let row = lines[index]
+                if row.lowercased() == "amount (sgd)", index + 1 < lines.count {
+                    index += 1
+                    output.append("Amount: SGD " + lines[index])
+                } else {
+                    output.append(row.replacingOccurrences(
+                        of: #"(?i)^amount \(sgd\)\s+"#, with: "Amount: SGD ", options: .regularExpression
+                    ))
+                }
+                index += 1
+            }
+            return output
+        }
+
+        func summaryAmount(_ lines: [String]) -> String? {
+            // Only a single, standalone figure directly under the status
+            // or summary is eligible. Never hunt through balances or fees.
+            let anchors: [String]
+            switch self {
+            case .mobileTransfer: anchors = ["successful", "@ successful", "✓ successful", "✔ successful"]
+            case .scanAndPay: anchors = ["payment successful"]
+            case .duitNowSummary: anchors = ["transaction summary"]
+            default: return nil
+            }
+            let indexes = lines.indices.filter { anchors.contains(lines[$0].lowercased()) }
+            guard indexes.count == 1, let i = indexes.first, i + 1 < lines.count,
+                  lines.filter({ $0.range(of: #"[0-9][.,][0-9]{2}\b"#, options: .regularExpression) != nil }).count == 1
+            else { return nil }
+            return lines[i + 1]
+        }
+    }
+
     /// Accept only a whole labelled row or its immediate continuation. An
     /// unlabelled large figure could just as easily be the account balance.
     private static func fields(_ lines: [String], labels: [String]) -> [String] {
@@ -145,17 +228,25 @@ enum BankReceipt {
     }
 
     private static func amountCandidate(
-        _ lines: [String], currency: CurrencyCode, confidence: Float?
+        _ lines: [String], currency: CurrencyCode, confidence: Float?, layout: ShareLayout?
     ) -> ReceiptCandidate<Decimal>? {
-        let values = fields(lines, labels: amountLabels)
+        var values = fields(lines, labels: amountLabels)
+        let headlineOnly = layout == .mobileTransfer || layout == .scanAndPay || layout == .duitNowSummary
+        if let layout, headlineOnly {
+            guard values.isEmpty, let headline = layout.summaryAmount(lines) else { return nil }
+            values = [headline]
+        }
+        let number = #"(?:[0-9]{1,3}(?:,[0-9]{3}){1,3}|[0-9]{1,12})\.[0-9]{2}"#
+        let marker = #"(?:RM|MYR|SGD|S\$)"#
+        let pattern = #"(?i)^(?:\#(marker)\s*\#(number)|\#(number)\s*\#(marker))$"#
         guard values.count == 1, let value = values.first,
-              value.range(of: #"(?i)^(?:RM|MYR|SGD|S\$)\s*(?:[0-9]{1,3}(?:,[0-9]{3}){1,3}|[0-9]{1,12})\.[0-9]{2}$"#,
-                          options: .regularExpression) != nil else { return nil }
+              value.range(of: pattern, options: .regularExpression) != nil else { return nil }
         let tokens = Parser.moneyTokens(in: value, locale: Locale(identifier: "en_MY"), currency: currency)
         guard tokens.count == 1, let token = tokens.first, token.value > 0, !token.requiresReview else { return nil }
         return Parser.candidate(
             value: token.value, score: 175, parserConfidence: .high,
-            evidence: [.payableAmountLabel, .currencyMarker, .fractionalAmount], ocrConfidence: confidence
+            evidence: headlineOnly ? [.currencyMarker, .fractionalAmount]
+                : [.payableAmountLabel, .currencyMarker, .fractionalAmount], ocrConfidence: confidence
         )
     }
 

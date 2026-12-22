@@ -1,0 +1,35 @@
+# Public payment screen tests
+
+These examples come from published educational material. They show screen layouts and do not prove settlement or represent live customer payments. They do not establish support for a bank's current app, exported receipt PDF or every export from that bank.
+
+## Sample index
+
+For Singapore the [Digital for Life online banking guide](https://www.digitalforlife.gov.sg/api/media/89000ea4-240a-48cf-8c7c-6e307e1f8ab9/Online-Banking.pdf) includes phone screens inside a multi-panel PDF. Page numbers below count from the first PDF page, including the cover. The test extracts individual embedded phone images.
+
+| Source | Completion for manual review | Screen to reject |
+| --- | --- | --- |
+| PayNow simulator | Page 14 step 6, SGD 50.00 | Page 14 amount entry |
+| DBS digibank | Page 27 step 13, SGD 10.00 | Page 27 step 12, Review Transfer |
+| OCBC | Page 43 step 10, SGD 50.00 | Page 43 step 9, Confirm Transfer |
+| UOB TMRW | Page 59 step 12, SGD 20.00 | Page 58, Review and confirm |
+| Maybank Singapore | None | [Confirm](https://www.maybank2u.com.sg/iwov-resources/sg/images/eservices/paynow-send-1k-6.png) and [Malaysia exchange quote](https://www.maybank2u.com.sg/iwov-resources/sg/images/crossborder/paynow-overseas/step5.png) |
+| Maybank MAE Malaysia | [SoyaCincau eMADANI walkthrough](https://soyacincau.com/2023/12/22/claim-your-rm100-emadani-with-the-maybank-mae-app-and-spend-it-at-over-700000-merchants-nationwide/), fourth panel of “Customer scans the merchant’s QR code”, RM 10.00 | None |
+| CIMB OCTO Malaysia | [CIMB Clicks guide](https://www.cimbclicks.com.my/app-handy-tips.html), [transaction summary](https://www.cimbclicks.com.my/assets/images/octoapp-fav-ack.png), MYR 90.10 | None |
+| HSBC Malaysia | [DuitNow QR completion](https://www.hsbc.com.my/content/dam/hsbc/my/images/ways-to-bank/screenshots/step-5-5-dcm-42489.jpg), 38.00 MYR | [Transfer review](https://www.hsbc.com.my/content/dam/hsbc/my/images/ways-to-bank/screenshots/22354-duitnow-step9-1600x900.jpg) |
+
+## How to reproduce
+
+The standard Share tests use minimal, anonymized transcriptions in [PublicBankReceiptTests.swift](../Tests/MoneyUpAppTests/PublicBankReceiptTests.swift). They verify all seven amounts and currencies, the seven incomplete screens, alternate OCR line breaks, mixed currencies, conflicting statuses, incomplete scans and low confidence. Unlabelled names and transfers must never become automatic expenses. Each accepted image needs explicit review.
+
+To replay original images, manually run **Release QA on a short screen** with **public_receipts** enabled. The extra job is separate from the offline suite and does not upload original screens or OCR text. It uses curl, SHA-256 checks, Poppler and sips on the Mac runner. It stages only the individual panels in the test target. The share reader runs under the extension's OCR resolution limit. Source updates require review before changing the pinned checksums.
+
+The optional job reports an outcome for each image. An accepted amount or currency must match exactly, an accepted name is a failure, and no unfinished screen may become a draft. At least one completion per currency must be recognized. Read the individual missed and unreadable counts before assessing recognition. A successful safety check alone does not imply every screenshot was read.
+
+The staging script also runs on Linux with ImageMagick in place of sips. For an independent local OCR check, run the following against a new output path.
+
+```sh
+bash Scripts/prepare_public_receipts.sh /path/to/new-sample-directory
+tesseract /path/to/new-sample-directory/dbs.png stdout --psm 6
+```
+
+Use page segmentation modes 3 and 6 separately on each completion. Preserve each mode's output without filling in missing text. The illustrative source material may contain identifiers. Keep it out of version control, CI artifacts and diagnostic logs.

@@ -47,3 +47,4 @@ CloudKit/Local.*
 # Release validation script cache
 __pycache__/
 *.pyc
+/Tests/MoneyUpAppTests/PublicReceiptImages/
