@@ -128,7 +128,7 @@ jobs:
       - name: Stage tutorial images in the test target only
         run: |
           if ! command -v pdfimages >/dev/null; then brew install poppler; fi
-          bash Scripts/prepare_public_receipts.sh Tests/MoneyUpAppTests/PublicReceiptImages
+          bash Scripts/prepare_public_receipts.sh Tests/MoneyUpAppTests/PublicReceiptImages --report-available
       - name: Measure original screenshots with the share extension OCR settings
         shell: bash
         run: |
@@ -142,7 +142,7 @@ jobs:
             -only-testing:MoneyUpTests/SharedPaymentTests/testPublicCompletionScreensKeepPersonalAndUnlabelledNamesOutOfExpenses \
             'SWIFT_ACTIVE_COMPILATION_CONDITIONS=$(inherited) PUBLIC_RECEIPT_IMAGES MONEYUP_SHARE' \
             SWIFT_TREAT_WARNINGS_AS_ERRORS=YES CODE_SIGNING_ALLOWED=NO test | tee "$RUNNER_TEMP/replay.log"
-          grep -E 'Public receipt [a-z-]+ (accepted|missed|blocked|unreadable)' "$RUNNER_TEMP/replay.log" > "$RUNNER_TEMP/outcomes"
+          grep -E 'Public receipt [a-z-]+ (accepted|missed|blocked|unreadable|unavailable)' "$RUNNER_TEMP/replay.log" > "$RUNNER_TEMP/outcomes"
           test "$(wc -l < "$RUNNER_TEMP/outcomes" | tr -d ' ')" = 14
           cat "$RUNNER_TEMP/outcomes" >> "$GITHUB_STEP_SUMMARY"
       - name: Remove temporary test images

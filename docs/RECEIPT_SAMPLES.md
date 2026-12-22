@@ -23,7 +23,7 @@ The standard Share tests use minimal, anonymized transcriptions in [PublicBankRe
 
 To replay original images, manually run **Release QA on a short screen** with **public_receipts** enabled. The extra job is separate from the offline suite and does not upload original screens or OCR text. It uses curl, SHA-256 checks, Poppler and sips on the Mac runner. It stages only the individual panels in the test target. The share reader runs under the extension's OCR resolution limit. Source updates require review before changing the pinned checksums.
 
-The optional job reports an outcome for each image. An accepted amount or currency must match exactly, an accepted name is a failure, and no unfinished screen may become a draft. At least one completion per currency must be recognized. Read the individual missed and unreadable counts before assessing recognition. A successful safety check alone does not imply every screenshot was read.
+The optional job reports an outcome for each image. An accepted amount or currency must match exactly, an accepted name is a failure, and no unfinished screen may become a draft. A missing or changed source is excluded before decoding and reported as unavailable. The local staging script requires every source by default. The hosted measurement explicitly requests available samples, requires at least one completed payment screen, and requires recognition of at least one completion per available currency. Read the individual missed and unreadable counts before assessing recognition. A successful safety check alone does not imply every screenshot was read.
 
 The staging script also runs on Linux with ImageMagick in place of sips. For an independent local OCR check, run the following against a new output path.
 
