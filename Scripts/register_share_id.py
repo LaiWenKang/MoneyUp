@@ -5,22 +5,30 @@ from pathlib import Path
 import re
 import tempfile
 
-from distribute_testflight import BUNDLE, Client, one, query
+from distribute_testflight import BUNDLE, Client, query
 
 SHARE = BUNDLE + ".Share"
 
 
 def bundle(client, identifier, team, *, optional=False):
-    rows = client.all(query("/v1/bundleIds", **{"filter[identifier]": identifier}))
+    # The identifier filter can include extensions sharing the host's prefix.
+    # Select the exact identifier across all pages before checking uniqueness.
+    rows = client.all(query("/v1/bundleIds", **{
+        "filter[identifier]": identifier, "fields[bundleIds]": "identifier,platform,seedId",
+    }))
     if not rows and optional:
         return None
-    row = one(rows, identifier)
+    matches = [row for row in rows if row["attributes"]["identifier"] == identifier]
+    if len(matches) != 1:
+        raise ValueError(f"{identifier}: {len(matches)} exact matches from {len(rows)} candidates")
+    row = matches[0]
     attributes = row["attributes"]
-    if (row.get("type") != "bundleIds" or attributes.get("identifier") != identifier
-            or attributes.get("platform") not in {"IOS", "UNIVERSAL"}
-            or attributes.get("seedId") != team
-            or not re.fullmatch(r"[A-Za-z0-9-]+", row.get("id", ""))):
-        raise ValueError("Unexpected bundle, platform or team prefix")
+    if row.get("type") != "bundleIds" or not re.fullmatch(r"[A-Za-z0-9-]+", row.get("id", "")):
+        raise ValueError("Unexpected bundle resource")
+    if attributes.get("platform") not in {"IOS", "UNIVERSAL"}:
+        raise ValueError("Expected an iOS or universal identifier")
+    if attributes.get("seedId") != team:
+        raise ValueError("Team prefix verification failed")
     return row["id"]
 
 
