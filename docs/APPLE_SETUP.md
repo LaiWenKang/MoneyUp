@@ -23,7 +23,7 @@ key into chat, an issue, a commit, or a workflow input.
 Apple's agreement guidance is at
 <https://developer.apple.com/help/app-store-connect/manage-agreements/sign-and-update-agreements>.
 
-## 2. Register the App Group and verify MoneyUp's two identifiers
+## 2. Register the App Group and verify MoneyUp's three identifiers
 
 MoneyUp's widget status sharing is opt-in. MoneyUp 0.7.7 uses one
 permanent App Group. Its widget reads one nonfinancial
@@ -73,6 +73,20 @@ and widget provisioning profiles and signed entitlements.
 Apple's identifier instructions are at
 <https://developer.apple.com/help/account/identifiers/register-an-app-id> and
 <https://developer.apple.com/help/account/identifiers/register-an-app-group>.
+
+### If automatic signing cannot register MoneyUp Share
+
+After configuring the protected TestFlight environment, the repository owner
+can run **MoneyUp Share identifier** from the exact reviewed main commit.
+Run `inspect` first. To register only the missing explicit Share ID and enable
+its App Groups capability, use `register` with `REGISTER_SHARE`. This checks
+the existing app and widget before writing. If a request is interrupted,
+inspect again before taking further action.
+
+The public API capability flag does not identify the assigned group. Confirm
+the assignment of the existing group in Certificates, Identifiers & Profiles
+as described above if export fails. The TestFlight workflow checks group
+membership in the signed extension and distribution profile.
 
 ## 3. Verify the App Store Connect app record
 
