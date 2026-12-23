@@ -55,6 +55,33 @@ class ShareTests(unittest.TestCase):
         self.assertIn("disabled", share.prepare(self.client, TEAM))
         self.assertEqual(self.client.writes, [])
 
+    def test_host_lookup_can_include_widget_and_share_in_any_order(self):
+        self.client.bundles[share.SHARE] = "SHARE"
+        original = self.client.all
+
+        def related(path):
+            rows = original(path)
+            if not path.startswith("/v1/bundleIds?"):
+                return rows
+            name = parse_qs(urlsplit(path).query)["filter[identifier]"][0]
+            if name != share.BUNDLE:
+                return rows
+            widget = original(share.query("/v1/bundleIds", **{"filter[identifier]": name + ".Widget"}))
+            child = original(share.query("/v1/bundleIds", **{"filter[identifier]": share.SHARE}))
+            return child + rows + widget
+
+        with patch.object(self.client, "all", side_effect=related):
+            self.assertIn("disabled", share.prepare(self.client, TEAM))
+        self.assertFalse(self.client.writes)
+
+    def test_no_write_on_duplicate_or_unexpected_nonempty_results(self):
+        self.client.bundles[share.SHARE] = "SHARE"
+        result = self.client.all(share.query("/v1/bundleIds", **{"filter[identifier]": share.SHARE}))
+        for rows in (result + result, [dict(result[0], attributes={"identifier": share.SHARE + ".Demo"})]):
+            with patch.object(self.client, "all", return_value=rows), self.assertRaises(ValueError):
+                share.bundle(self.client, share.SHARE, TEAM, optional=True)
+        self.assertFalse(self.client.writes)
+
     def test_exact_writes_and_repeat(self):
         for _ in range(2):
             self.assertIn("enabled", share.prepare(self.client, TEAM, True))
