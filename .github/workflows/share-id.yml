@@ -1,0 +1,81 @@
+name: MoneyUp Share identifier
+on:
+  pull_request:
+    paths:
+      - .github/workflows/share-id.yml
+      - Scripts/register_share_id.py
+      - Scripts/distribute_testflight.py
+      - Scripts/tests/test_register_share_id.py
+  workflow_dispatch:
+    inputs:
+      expected_sha:
+        description: Exact reviewed main commit
+        required: true
+        type: string
+      operation:
+        description: Inspect or register com.laiwenkang.MoneyUp.Share
+        type: choice
+        options: [inspect, register]
+        default: inspect
+        required: true
+      confirmation:
+        description: Type REGISTER_SHARE to register and enable the App Groups capability
+        type: string
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Share identifier offline tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest discover -s Scripts/tests -p test_register_share_id.py -v
+  identifier:
+    needs: test
+    if: >-
+      github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' &&
+      github.repository == 'LaiWenKang/MoneyUp' && github.actor == github.repository_owner &&
+      github.triggering_actor == github.repository_owner && inputs.expected_sha == github.sha
+    runs-on: ubuntu-latest
+    environment: testflight
+    concurrency: moneyup-share-identifier
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Check revision and explicit operation
+        shell: bash
+        env:
+          EXPECTED: ${{ inputs.expected_sha }}
+          OPERATION: ${{ inputs.operation }}
+          CONFIRMATION: ${{ inputs.confirmation }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED"
+          test "$GITHUB_SHA" = "$EXPECTED"
+          case "$OPERATION" in
+            inspect) test -z "$CONFIRMATION" ;;
+            register) test "$CONFIRMATION" = REGISTER_SHARE ;;
+            *) exit 1 ;;
+          esac
+      - name: Check the fixed Share identifier and capability
+        shell: bash
+        env:
+          OPERATION: ${{ inputs.operation }}
+          APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
+          ASC_KEY_ID: ${{ vars.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ vars.ASC_ISSUER_ID }}
+          ASC_API_KEY_P8: ${{ secrets.ASC_API_KEY_P8 }}
+        run: |
+          set -euo pipefail
+          args=()
+          if [[ "$OPERATION" = register ]]; then args+=(--register-share); fi
+          python3 Scripts/register_share_id.py "${args[@]}"
