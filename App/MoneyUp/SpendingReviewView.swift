@@ -92,6 +92,18 @@ struct SpendingReviewContent: View {
                 Label("banks.title", systemImage: "doc.text.magnifyingglass")
             }
             NavigationLink {
+                FollowUpCenter()
+            } label: {
+                Label("follow.title", systemImage: "arrow.down.left.circle")
+            }
+            if PaymentChoiceView.canCompare(model.userAccounts) {
+                NavigationLink {
+                    PaymentChoiceView(snapshot: snapshot)
+                } label: {
+                    Label("choice.title", systemImage: "arrow.left.arrow.right.circle")
+                }
+            }
+            NavigationLink {
                 MonthReviewView(snapshot: snapshot)
             } label: {
                 Label("month.title", systemImage: "calendar.badge.clock")

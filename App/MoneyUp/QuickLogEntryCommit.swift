@@ -276,7 +276,15 @@ extension QuickLogEntryView {
     func dismissSavedBannerIfIdle(_ id: UUID) async {
         guard expandedSaveID == nil, !isNamingFavourite, openingSavedEntryID == nil,
               !showsUndoneConfirmation, !isSaving, !isUndoing else { return }
-        do { try await Task.sleep(for: .seconds(6)) } catch { return }
+        do {
+            try await Task.sleep(for: .seconds(6))
+            // Allow one more interval when the keypad is active or the next
+            // draft has begun. Avoid removing Undo while entering an amount.
+            // The banner task still cancels on a new save or an expanded menu.
+            if focusedField != nil || draftSnapshot.isUnfinishedEntry {
+                try await Task.sleep(for: .seconds(6))
+            }
+        } catch { return }
         guard !Task.isCancelled, lastSavedEntryID == id, expandedSaveID == nil, !isNamingFavourite,
               openingSavedEntryID == nil, !isSaving, !isUndoing, !showsUndoneConfirmation,
               !isVoiceOverEnabled, !isSwitchControlEnabled else { return }
@@ -343,7 +351,7 @@ extension QuickLogEntryView {
             }
             // Log stays usable meanwhile: Undo has already finished.
             Task {
-                try? await Task.sleep(for: .milliseconds(1_400))
+                do { try await Task.sleep(for: .milliseconds(2_500)) } catch { return }
                 guard showsUndoneConfirmation, lastSavedEntryID == entryID else { return }
                 updateSavedEntry(nil)
             }

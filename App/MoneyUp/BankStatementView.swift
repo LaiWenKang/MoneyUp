@@ -162,6 +162,7 @@ private struct BankStatementWorkspace: View {
                     seed = BankEntrySeed(row: item.row, account: account, kind: kind)
                 }
             }
+            .id(generation)
         }
     }
 
@@ -237,6 +238,9 @@ private struct BankMovementView: View {
             }
             if case let .differentAmount(amount) = item.status, let ledger = try? Money(amount, currency: currency) {
                 ReviewMoneyRow("banks.recorded", ledger)
+            }
+            if let check = item.debitCheck, !hidden {
+                StatementDebitCheckView(check: check)
             }
             if item.status != .likelyMatch && !hidden {
                 Menu {

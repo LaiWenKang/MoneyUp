@@ -67,6 +67,12 @@ transaction/book/ledger identifier, note, attachment, or extracted evidence. Dis
 book removes the snapshot, and erase/restore boundaries invalidate old action
 requests. Quick-action widget timelines remain free of financial values.
 
+When you choose to track a payment, MoneyUp saves its name, any friend
+nicknames, amounts, expected date, optional source entry ID and confirmation
+history inside your encrypted book profile. These records follow the same
+backup and removal rules as your book. A payment comparison uses the quotes
+you enter for the current screen. It does not connect to your bank.
+
 The 0.7.7 share extension reads one image, one single-page PDF or payment
 text that you share with MoneyUp. It processes that input locally. If you
 choose Add to MoneyUp inbox, the extension encrypts the proposed amount,
@@ -270,6 +276,10 @@ schema 4 快照；以及一个有界的快捷操作接入文件。快照可包�
 账本标识符、备注、附件或提取的证据。关闭摘要或抹掉
 账本会删除快照，抹掉／恢复边界会使旧快捷操作请求失效。快捷操作小组件的时间线
 仍不包含任何财务数值。
+
+使用待收款时，事项名称、朋友昵称、金额、预计日期、可选的原交易标识和确认记录
+保存在加密账本的个人资料中，随账本一起备份和清除。付款试算只在当前页面使用你
+输入的报价，不会连接银行。
 
 0.7.7 的分享扩展在本机读取你主动分享的一张图片、一页 PDF 或付款文字。
 选择「加入 MoneyUp 待核对」后，扩展使用主应用的公钥加密金额、币种、可选商家和日期。
