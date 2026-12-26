@@ -406,14 +406,22 @@ exact-SHA CI before signed promotion.
 | PA-PRIV-01 | Critical | Target-scoped privacy manifests declare app-only standard defaults and same-App-Group defaults for the app, and only same-App-Group defaults for the widget, exactly once and matching actual use. The app manifest also declares file-timestamp reads inside its own container (reason `C617.1`, the raw-key move's retry marker). The source validator fails when a target's sources use any other required-reason API (file timestamps, disk space, boot time, active keyboards) that its manifest does not declare. Source and built-bundle validators require both resources. | App/widget `PrivacyInfo.xcprivacy`, `validate_release_assets.py`, `validate_built_bundle.py`; STATIC `PA-PRIV-01-REQUIRED-REASONS`; exact-binary privacy review remains `SEC-09`. | STATIC-PASS; MANUAL-OPEN |
 | PA-REM-01 | High | Reminders are chosen on one Settings screen and stay on the device: scheduled payments and income (on the day and on 1, 2, 3 or 7 days before, income optional), up to three daily logging times on the weekdays chosen that stop once the day is logged, and a weekly review. Sound and snooze are choices, and a test reminder shows how they arrive. At least one lead day, daily time, and weekday always stays on, at most 60 requests are pending, names and amounts appear only after an explicit opt-in, a snoozed copy keeps only the words it was made with and is removed when the choice that allowed those words is turned off, and turning everything off or leaving the book removes every pending request. | `ReminderPreferences`, `ReminderPlanner`, `ReminderSnooze`, `ReminderText`, `ReminderCenter`, `ReminderSettingsView`; `ReminderPreferencesTests.testChoicesSavedByTheFirstBuildsStillLoad`, `.testDailyTimesAreLimitedAndTheLastOneStays`; `ReminderPlannerTests.testLeadDaysRemindBeforeTheDueDate`, `.testSeveralDailyTimesEachFireEveryDay`, `.testDailyRemindersOnlyRingOnTheChosenDays`, `.testTheWeeklyReviewFiresOnTheChosenWeekday`, `.testDueRemindersStayWithinTheSystemLimit`, `.testNamesAndAmountsAppearOnlyWhenChosen`; `ReminderSnoozeTests.testSnoozingWaitsAnHourOrUntilTomorrow`, `.testTurningNamesOffTakesBackCopiesThatShowThem`, `.testOnlyDueItemsAndTestsShowWhileTheAppIsOpen`; `ReminderTextTests.testEveryKindOfReminderReadsInBothLanguages`; `AppwideExperienceTests.testScreenTypesStayWithinDeviceSafeDepth`; `MoneyUpJourneyTests.testRemindersAreChosenOnOneScreenAndSettingsFollows`, `.testRemindersReadInSimplifiedChinese`, `.testAccessibilityAuditOfTheRemindersScreen`, `.testLargestAccessibilityTextSizeKeepsRemindersReadable`; MANUAL `PA-REM-01-DEVICE-DELIVERY`. | AUTO-PASS; MANUAL-OPEN |
 
+### Statement debit review
+
+`BankDebitCheckTests` covers separate shops with the same amount, matching by
+account and currency, the purchase and debit confirmation matrix, ledger-only
+repeats, reversals, credits and larger groups. Manually check that hiding amounts
+removes the comparison, loading another file clears answers, and neither changing
+answers nor closing the review writes to the journal.
+
 ## Coverage accounting
 
 - Requirements traced: **97 / 97**.
 - Requirements with at least one named automated or manual case: **97 / 97**.
-- Declared automated tests in source after this review: **1747** (540 core, 81
+- Declared automated tests in source after this review: **1752** (545 core, 81
   persistence, 11 intelligence, 1062 app-target, 11 performance-target, and 42 ui-target
   declarations; XCTest methods plus Swift Testing `@Test` declarations). Of
-  those declarations, **1693** are XCTest functions named `test...`; the
+  those declarations, **1698** are XCTest functions named `test...`; the
   remaining 54 are Swift Testing `@Test` declarations in MoneyUpCore.
 - Tests executed on the prior build-10 0.7.1 candidate in GitHub Actions:
   **742 / 742 declared test sites** across the 376 package, 355 app-target, and
