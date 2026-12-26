@@ -1,6 +1,7 @@
 import Foundation
 @testable import MoneyUp
 import MoneyUpCore
+import MoneyUpPersistence
 import SwiftUI
 import UIKit
 import XCTest
@@ -52,6 +53,57 @@ final class RedesignRenderEvidenceTests: XCTestCase {
         await capture(PlanView().environment(model).environment(\.appReportingSnapshot, snapshot).environment(\.dynamicTypeSize, .accessibility2).preferredColorScheme(.dark), name: "budget-large-text", height: 900, width: 390)
         await capture(PlanView().environment(model).environment(\.appReportingSnapshot, snapshot).environment(\.locale, Locale(identifier: "zh-Hans")).preferredColorScheme(.light), name: "budget-small-chinese", height: 740, width: 320, language: .simplifiedChinese)
         await capture(NavigationStack { HistoryView() }.environment(model).environment(\.appReportingSnapshot, snapshot).environment(\.dynamicTypeSize, .accessibility2).preferredColorScheme(.light), name: "history-large-text", height: 900)
+        await fixture.store.close()
+    }
+
+    @MainActor
+    func testFollowUpPersistenceAndBilingualReviewScreens() async throws {
+        let previous = UserDefaults.standard.object(forKey: MoneyAmountPrivacy.storageKey)
+        UserDefaults.standard.set(false, forKey: MoneyAmountPrivacy.storageKey)
+        defer {
+            if let previous { UserDefaults.standard.set(previous, forKey: MoneyAmountPrivacy.storageKey) }
+            else { UserDefaults.standard.removeObject(forKey: MoneyAmountPrivacy.storageKey) }
+        }
+        let fixture = try AppModelFixture()
+        defer { fixture.removeFiles() }
+        let now = Date()
+        let myr = try CurrencyCode("MYR")
+        let bank = LedgerAccount(name: "Daily", kind: .asset, currency: myr, accountType: .bank)
+        let accounts = [fixture.wallet, bank, fixture.food]
+        let entries = [try fixture.expense(amount: 12, occurredAt: now, payee: "Tea")]
+        let profile = UserProfile(baseCurrency: fixture.sgd, reportingTimeZoneIdentifier: "Asia/Singapore")
+        try await fixture.seed(profile: profile, accounts: accounts, entries: entries)
+        let model = fixture.model(profile: profile, accounts: accounts, entries: entries, currentDate: { now })
+        let snapshot = AppReportingSnapshot(instant: now, calendar: model.reportingCalendar)
+        let book = model.logicalBookRevision
+        let revision = model.journalProjectionRevision
+        let first = try PaymentFollowUp(kind: .shared, title: "Kopi Garden", price: Money(60, currency: fixture.sgd),
+            debit: Money(204, currency: myr), expected: 15, friends: ["晴", "杰"], createdAt: now)
+        let final = try first.recording(.settlement(person: 1, received: 68), at: now)
+            .recording(.refund(original: 15, credited: Decimal(498) / 10, beneficiary: nil), at: now)
+        try await model.saveFollowUp(nil, as: first, book: book)
+        try await model.saveFollowUp(first, as: final, book: book)
+        do {
+            try await model.saveFollowUp(final, as: nil, book: book &+ 1)
+            XCTFail("An old view must never write to a replacement book")
+        } catch PaymentFollowUp.Issue.changed { }
+        let stored = try await fixture.store.fetch(UserProfile.self, id: UserProfile.primaryRecordID, from: .profile)
+        let saved = try XCTUnwrap(stored?.paymentFollowUps.items.first)
+        XCTAssertEqual(saved.id, final.id)
+        XCTAssertEqual(try saved.overview(), try final.overview())
+        XCTAssertEqual(model.journalProjectionRevision, revision)
+        XCTAssertEqual(model.entries, entries)
+        XCTAssertTrue(PaymentChoiceView.canCompare(accounts))
+        XCTAssertFalse(PaymentChoiceView.canCompare([fixture.wallet]))
+        await capture(NavigationStack { FollowUpCenter() }.environment(model), name: "follow-ups-078")
+        await capture(FollowUpDetail(id: final.id, book: book).environment(model)
+            .environment(\.locale, Locale(identifier: "zh-Hans")), name: "shared-refund-078",
+            height: 850, width: 375, language: .simplifiedChinese)
+        await capture(NavigationStack { PaymentChoiceView(snapshot: snapshot) }.environment(model)
+            .preferredColorScheme(.dark), name: "quotes-078")
+        try await model.saveFollowUp(final, as: nil, book: book)
+        XCTAssertEqual(model.profile?.paymentFollowUps.items.count, 0)
+        XCTAssertEqual(model.entries, entries)
         await fixture.store.close()
     }
 

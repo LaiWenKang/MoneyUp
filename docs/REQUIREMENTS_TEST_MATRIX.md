@@ -418,17 +418,19 @@ answers nor closing the review writes to the journal.
 
 `PaymentFollowUpTests` exercises pending and credited amounts, targeted and
 shared returns, exact-cent allocation, undo, encrypted-profile payloads, currency
-totals and account-specific commitments. Manual checks are in
+totals and account-specific commitments. The simulator case in
+`RedesignRenderEvidenceTests` verifies the encrypted store, snapshot isolation
+and renders English and Chinese examples. Manual checks are in
 [the 0.7.8 release notes](RELEASE_0.7.8.md).
 
 ## Coverage accounting
 
 - Requirements traced: **97 / 97**.
 - Requirements with at least one named automated or manual case: **97 / 97**.
-- Declared automated tests in source after this review: **1762** (555 core, 81
-  persistence, 11 intelligence, 1062 app-target, 11 performance-target, and 42 ui-target
+- Declared automated tests in source after this review: **1763** (555 core, 81
+  persistence, 11 intelligence, 1063 app-target, 11 performance-target, and 42 ui-target
   declarations; XCTest methods plus Swift Testing `@Test` declarations). Of
-  those declarations, **1708** are XCTest functions named `test...`; the
+  those declarations, **1709** are XCTest functions named `test...`; the
   remaining 54 are Swift Testing `@Test` declarations in MoneyUpCore.
 - Tests executed on the prior build-10 0.7.1 candidate in GitHub Actions:
   **742 / 742 declared test sites** across the 376 package, 355 app-target, and

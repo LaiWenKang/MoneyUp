@@ -101,7 +101,7 @@ struct NewFollowUpView: View {
     @ViewBuilder private var recent: some View {
         if model.journalRecentEntriesAreCurrent {
             let candidates = model.entries.prefix(40).filter { entry in
-                entry.kind == .expense && !entry.postings.isEmpty
+                entry.kind == .expense && recentDebit(entry) != nil
                     && !(model.profile?.paymentFollowUps.items.contains { $0.sourceEntryID == entry.id } ?? false)
             }
             if !candidates.isEmpty {

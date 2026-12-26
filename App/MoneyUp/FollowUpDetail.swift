@@ -70,14 +70,34 @@ struct FollowUpDetail: View {
             DisclosureGroup("follow.math") {
                 ReviewMoneyRow("follow.price", item.price)
                 ReviewMoneyRow("follow.debit", item.debit)
-                ReviewMoneyRow("follow.returned", state.originalRefunded)
+                if item.price.currency != item.debit.currency {
+                    rate("follow.paidRate", from: item.price, to: item.debit)
+                }
+                ReviewMoneyRow("follow.returnedTotal", state.originalRefunded)
                 ReviewMoneyRow("follow.credited", state.credited)
+                if item.price.currency != item.debit.currency, !state.originalRefunded.isZero {
+                    rate("follow.returnRate", from: state.originalRefunded, to: state.credited)
+                }
                 if !state.difference.isZero {
                     ReviewMoneyRow(state.difference.amount > 0 ? "follow.less" : "follow.more",
                                    state.difference.amount > 0 ? state.difference : state.difference.negated)
                     Text("follow.deltaNote").font(.footnote)
                 }
             }
+        }
+    }
+
+    /// Ratios are display-only. Posted debits and credits remain the source of truth.
+    private func rate(_ label: LocalizedStringKey, from: Money, to: Money) -> some View {
+        let formatter = NumberFormatter()
+        formatter.locale = AppLanguagePreference.current.locale
+        formatter.numberStyle = .decimal
+        formatter.usesSignificantDigits = true
+        formatter.maximumSignificantDigits = 7
+        let value = formatter.string(from: NSDecimalNumber(decimal: to.amount / from.amount)) ?? "—"
+        return LabeledContent(label) {
+            Text(verbatim: "1 " + from.currency.value + " ≈ " + value + " " + to.currency.value)
+                .monospacedDigit()
         }
     }
 
