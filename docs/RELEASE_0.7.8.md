@@ -47,3 +47,6 @@ read bank credentials or silently post journal entries.
 4. Compare two same-day debits at different merchants, two identical
    purchases, a confirmed reversal and a repeated file. Confirm that a
    check and a follow-up alone never change the ledger balance.
+5. Save an expense, start typing a second amount and undo the first
+   entry. The confirmation should stay available for an extra six seconds
+   during active entry, and the next amount should survive the undo.

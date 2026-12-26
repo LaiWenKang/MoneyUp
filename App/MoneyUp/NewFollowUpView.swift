@@ -139,7 +139,11 @@ struct NewFollowUpView: View {
     private var friends: some View {
         Section {
             ForEach(names.indices, id: \.self) { index in
-                TextField("follow.friend", text: $names[index]).autocorrectionDisabled()
+                TextField("follow.friend", text: Binding(
+                    get: { names.indices.contains(index) ? names[index] : "" },
+                    set: { if names.indices.contains(index) { names[index] = $0 } }
+                ))
+                .autocorrectionDisabled()
             }
             if names.count < 11 { Button("follow.addFriend") { names.append("") } }
             if names.count > 1 { Button("follow.removeFriend") { _ = names.popLast() } }

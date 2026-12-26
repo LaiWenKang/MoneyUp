@@ -152,11 +152,13 @@ struct FollowUpAmountField: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(title).font(.subheadline).foregroundStyle(Color.moneyUpSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityHidden(true)
             HStack {
                 Text(verbatim: code).font(.subheadline.weight(.medium))
-                TextField(title, text: $text)
+                TextField(title, text: $text, prompt: Text(verbatim: "—"))
                     .labelsHidden().accessibilityLabel(Text(title))
-                    .keyboardType(.decimalPad)
+                    .moneyAmountKeyboard(currency: try? CurrencyCode(code))
                     .multilineTextAlignment(.trailing)
                     .monospacedDigit()
             }

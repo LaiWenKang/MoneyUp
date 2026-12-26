@@ -96,7 +96,7 @@ private struct PaymentQuoteForm: View {
 
     private func accountInputs(code: String, accounts: [LedgerAccount], input: Binding<Input>) -> some View {
         Section {
-            Picker("banks.account", selection: input.account) {
+            Picker("transaction.account", selection: input.account) {
                 Text("banks.choose").tag(UUID?.none)
                 ForEach(accounts) { account in Text(verbatim: account.name).tag(Optional(account.id)) }
             }
