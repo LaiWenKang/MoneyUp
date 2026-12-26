@@ -51,6 +51,7 @@ public struct UserProfile: Codable, Equatable, Sendable {
     /// Newest last; the oldest are dropped past the bound. Turning insights
     /// off does not clear it, so re-enabling does not resurface old findings.
     public var reviewedIntelligenceFindingIDs: [String]
+    public var paymentFollowUps = PaymentFollowUps()
     public var displayPreferences: MoneyUpDisplayPreferences
     /// Saved Log shortcuts in the order the user chose. They prefill the form
     /// only and never leave this encrypted record.
@@ -152,6 +153,7 @@ public struct UserProfile: Codable, Equatable, Sendable {
         case currencyDisplay
         case pinnedBudgetNodeIDs
         case reviewedIntelligenceFindingIDs
+        case paymentFollowUps
         case displayPreferences
         case quickLogFavourites
         case showsFavouritesWhileLocked
@@ -226,6 +228,7 @@ public struct UserProfile: Codable, Equatable, Sendable {
                 [String].self, forKey: .reviewedIntelligenceFindingIDs
             ) ?? []
         )
+        paymentFollowUps = try container.decodeIfPresent(PaymentFollowUps.self, forKey: .paymentFollowUps) ?? .init()
         displayPreferences = try container.decodeIfPresent(
             MoneyUpDisplayPreferences.self, forKey: .displayPreferences
         ) ?? .init()
@@ -241,6 +244,9 @@ public struct UserProfile: Codable, Equatable, Sendable {
 
     public func encode(to encoder: Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
+        if !paymentFollowUps.items.isEmpty {
+            try container.encode(paymentFollowUps, forKey: .paymentFollowUps)
+        }
         try container.encode(merchantSuggestionsEnabled, forKey: .merchantSuggestionsEnabled)
         try container.encode(baseCurrency, forKey: .baseCurrency)
         try container.encode(createdAt, forKey: .createdAt)

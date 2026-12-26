@@ -15,7 +15,7 @@ from appstore_support import prepare_support, verify_price
 from appstore_previews import movie
 from appstore_media_inspection import inspect_media
 
-ROOT = Path(__file__).resolve().parents[2] / "docs/app-store/0.7.7"
+ROOT = Path(__file__).resolve().parents[2] / "docs/app-store/0.7.8"
 
 
 class AppStoreReleaseTests(unittest.TestCase):
@@ -83,7 +83,7 @@ class AppStoreReleaseTests(unittest.TestCase):
             self.assertEqual(client.request.call_count, 2)
 
     def test_release_type_is_limited_to_reviewed_values_and_manual_is_pinned_for_0_7_7(self):
-        self.assertEqual(self.config["version"], "0.7.7")
+        self.assertEqual(self.config["version"], "0.7.8")
         self.assertEqual(self.config["releaseType"], "MANUAL")
         for value in ["AFTER_APPROVAL", "MANUAL"]:
             config = copy.deepcopy(self.config)

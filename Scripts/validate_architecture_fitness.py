@@ -635,7 +635,7 @@ W3_SOURCE_FUNCTION_DIGESTS: tuple[
             r"\bpublic\s+init\s*\(\s*from\s+decoder\s*:\s*Decoder\s*\)"
             r"\s*throws\s*\{"
         ),
-        "7d9f7c47a4abb2e91f7a21ba5926874c0ef0c35f946ddfd75a02f202fea55b73",
+        "b3ad62836ff344ea05f53fd9cba62e01ae03e99721d060688571b274805c6f9a",
     ),
     (
         W3_REVIEWED_ENTRY_PATH,
